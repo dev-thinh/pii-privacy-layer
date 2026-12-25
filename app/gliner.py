@@ -11,6 +11,7 @@ from tokenizers import Tokenizer
 from .assets import ROOT, verify_assets
 from .core import Candidate, resolve
 from .detection import structured
+from .list_context import reconcile
 
 # Limits from the pinned GLiNER span graph and its encoder.
 MAX_IDS = 512
@@ -29,7 +30,7 @@ def words(text):
         yield start, end, unicodedata.normalize("NFC", text[start:end])
 
 
-def windows(pieces, budget):
+def windows(pieces, budget, breaks=None):
     """Emit complete word ranges with context on both sides of a seam."""
     start = 0
     while start < len(pieces):
@@ -39,6 +40,10 @@ def windows(pieces, budget):
             end += 1
         if end == start:
             raise ValueError("Invalid word width")
+        if breaks and end < len(pieces):
+            # Prefer a nearby paragraph or line end while retaining most context.
+            floor = max(start + 2 * WIDTH, end - (end - start) // 4)
+            end = max(range(floor, end + 1), key=lambda i: (breaks.get(i, 0), i), default=end)
         yield start, end
         if end == len(pieces):
             return
@@ -125,7 +130,12 @@ class MultilingualDetector:
     def _names(self, text):
         pieces, offsets = self._encode(text)
         scores = {}
-        for start, end in windows(pieces, MAX_IDS - len(self.prefix) - len(self.suffix)):
+        breaks = {}
+        for i in range(1, len(offsets)):
+            gap = text[offsets[i - 1][1] : offsets[i][0]]
+            if "\n" in gap or "\r" in gap:
+                breaks[i] = 1 + int(gap.count("\n") > 1 or gap.count("\r") > 1)
+        for start, end in windows(pieces, MAX_IDS - len(self.prefix) - len(self.suffix), breaks):
             for left, right, score in self._predict(pieces[start:end]):
                 span = offsets[start + left][0], offsets[start + right][1]
                 scores[span] = max(score, scores.get(span, 0))
@@ -141,4 +151,7 @@ class MultilingualDetector:
         spans = structured(text, self.region)
         with self.lock:
             spans.extend(self._names(text))
-        return resolve(text, spans)
+            hits = resolve(text, spans)
+            if "\n" in text or "\r" in text:
+                return resolve(text, reconcile(text, hits, WIDTH, self._names))
+            return hits

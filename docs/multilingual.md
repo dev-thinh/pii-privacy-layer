@@ -1,5 +1,7 @@
 # GLiNER multi-v2.1 FP16 validation
 
+This report covers the original FP16 rollout. See the [subsequent list evaluation and development history](qua-trinh-phat-trien.md) for the current multiline behavior and validation.
+
 The API uses the local CPU model in [app/gliner.py](../app/gliner.py). The previous spaCy adapter remains a research baseline. API fields and the English language setting are unchanged. No user prompts, person dictionaries, customer labels or exclusion lists are used for classification. A fixed synthetic probe verifies all four recognizers at startup.
 
 ## Installation and isolation

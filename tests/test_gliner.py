@@ -100,3 +100,18 @@ def test_vietnamese_different_full_names(detector):
     names = ("Vũ Thanh Hải", "Vũ Thanh Hà")
     text = f"{names[0]} called {names[1]}."
     assert [text[c.start : c.end] for c in detector.detect(text, "en")] == list(names)
+
+
+def test_real_multiline_roundtrip(detector):
+    from app.core import Policy, restore
+
+    text = "Participants:\r\n  • Trần Thanh Vy\r\n  • Đào Hải Nam\r\n  • Bùi Khánh Duy\r\n  • Đỗ Ngọc Huyền\r\n\nContact Trần Thanh Vy at team@example.org."
+    hits = detector.detect(text, "en")
+    review = Policy(frozenset(), 32).build(text, hits)
+    assert review.preview == (
+        "Participants:\r\n  • [PERSON_1]\r\n  • [PERSON_2]\r\n  • [PERSON_3]\r\n  • [PERSON_4]"
+        "\r\n\nContact [PERSON_1] at [EMAIL_1]."
+    )
+    assert (
+        restore(review.preview, {g.placeholder: g.value for g in review.groups}, len(text)) == text
+    )

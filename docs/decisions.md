@@ -41,3 +41,7 @@ Keep direct spaCy for this MVP. [GLiNER FP32](detector-evaluation.md) produced t
 Select the [FP16 multilingual detector](multilingual.md) for the API. Keep direct spaCy and Presidio for comparison tests only. The detector prioritizes exact name boundaries over the earlier low latency target. The wire contract, input limits, owner checks and session policy remain unchanged. One positive logit threshold and flat confidence ranking apply to every input. No vocabulary of sample names, locations, greetings or field labels participates in classification.
 
 Overlapping windows provide context for names crossing boundaries. Duplicate span proposals compete before decoding the flat set of PERSON candidates. Exact repeats are grouped by the privacy engine only when detected individually. This avoids treating a short name as evidence for the beginning of a different long name. A missed occurrence can remain visible and must be reviewed. Never fall back to another classifier after a model failure.
+
+## Multiline review
+
+The production detector now prefers paragraph and line boundaries near a window end. It revisits incomplete blocks of short rows with explicit separators and accepts only complete model-confirmed row matches. Exact confirmed rows can fill skipped rows and extend partial predictions with matching starts. All raw conflicts still pass through the original resolver first. The [development record](qua-trinh-phat-trien.md) includes the measured accuracy gain, remaining errors and added CPU latency.

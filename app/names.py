@@ -15,7 +15,7 @@ def _word_char(char: str) -> bool:
     return char.isalnum() or char == "_" or unicodedata.category(char).startswith("M")
 
 
-def _boundary(text: str, index: int, step: int) -> bool:
+def name_boundary(text: str, index: int, step: int) -> bool:
     """Do not split words, decomposed letters, or compound surnames."""
     if not 0 <= index < len(text):
         return True
@@ -88,8 +88,8 @@ def repeated_names(text: str, candidates: list[Candidate]) -> list[Candidate]:
         for c in original
         if c.type == "PERSON"
         and c.end - c.start <= MAX_REPEAT_LENGTH
-        and _boundary(text, c.start - 1, -1)
-        and _boundary(text, c.end, 1)
+        and name_boundary(text, c.start - 1, -1)
+        and name_boundary(text, c.end, 1)
         and _name_shape(text[c.start : c.end])
     }
     if not seeds:
@@ -100,11 +100,11 @@ def repeated_names(text: str, candidates: list[Candidate]) -> list[Candidate]:
     ends = [c.end for c in structured]
     enriched = set(original)
     for start, char in enumerate(text):
-        if not char.isupper() or not _boundary(text, start - 1, -1):
+        if not char.isupper() or not name_boundary(text, start - 1, -1):
             continue
         for length in lengths:
             end = start + length
-            if end > len(text) or text[start:end] not in seeds or not _boundary(text, end, 1):
+            if end > len(text) or text[start:end] not in seeds or not name_boundary(text, end, 1):
                 continue
             # Never grow an inferred span into an email, phone or address.
             i = bisect_left(ends, start + 1)

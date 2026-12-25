@@ -1,5 +1,7 @@
 # Local PII Privacy Service
 
+[Quá trình phát triển MVP · Tiếng Việt](docs/qua-trinh-phat-trien.md)
+
 Single-process CPU service for detecting and reviewing English text, approving one outgoing message and restoring masks in one simulated reply. **Review every result.** GLiNER multi-v2.1 FP16 processes names locally in overlapping windows. It can miss names and mislabel ordinary text. See [current results](docs/multilingual.md). No real LLM calls, telemetry or database.
 
 **Verification status** — See [current validation](docs/multilingual.md) for the new model. Native Docker and Podman builds failed in the validation environment due to namespace restrictions. See [measurements and acceptance checks](docs/benchmarks.md) before relying on packaging.

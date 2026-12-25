@@ -1,0 +1,97 @@
+{
+  "sha256": "22ce05da99ca0a78b2f914ac866762ed5cfc4abd72645edc789bad483443a4bf",
+  "cold_s": 10.285,
+  "test": {
+    "cases": 24,
+    "roundtrips": 24,
+    "rejected": 0,
+    "cpu_s": 15.6401,
+    "latency_ms": {
+      "p50": 659.169,
+      "p95": 795.956
+    },
+    "partial_person": 22,
+    "false_positive_controls": 0,
+    "repetitions": {
+      "PERSON": {
+        "eligible": 72,
+        "complete": 57
+      }
+    },
+    "metrics": {
+      "PERSON": {
+        "tp": 218,
+        "fp": 22,
+        "fn": 34,
+        "precision": 0.9083,
+        "recall": 0.8651,
+        "f1": 0.8862
+      },
+      "EMAIL": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "PHONE": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "IP_ADDRESS": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "micro": {
+        "tp": 218,
+        "fp": 22,
+        "fn": 34,
+        "precision": 0.9083,
+        "recall": 0.8651,
+        "f1": 0.8862
+      },
+      "list_controls": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "list_en": {
+        "tp": 71,
+        "fp": 9,
+        "fn": 13,
+        "precision": 0.8875,
+        "recall": 0.8452,
+        "f1": 0.8659
+      },
+      "list_mixed": {
+        "tp": 74,
+        "fp": 6,
+        "fn": 10,
+        "precision": 0.925,
+        "recall": 0.881,
+        "f1": 0.9024
+      },
+      "list_vn": {
+        "tp": 73,
+        "fp": 7,
+        "fn": 11,
+        "precision": 0.9125,
+        "recall": 0.869,
+        "f1": 0.8902
+      }
+    }
+  },
+  "peak_kib": 1590968
+}
