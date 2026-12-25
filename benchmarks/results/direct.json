@@ -1,0 +1,104 @@
+{
+  "backend": "direct",
+  "cases": 28,
+  "samples": 140,
+  "cold_s": 1.8013849789858796,
+  "cpu_s": 0.8152105709999997,
+  "peak_kib": 140140,
+  "p50_ms": 5.412393977167085,
+  "p95_ms": 8.121402002871037,
+  "misses": [
+    2,
+    4,
+    6,
+    9,
+    11
+  ],
+  "extra": [
+    6,
+    9,
+    25
+  ],
+  "metrics": {
+    "PERSON": {
+      "tp": 7,
+      "fp": 3,
+      "fn": 5,
+      "precision": 0.7,
+      "recall": 0.5833,
+      "f1": 0.6364
+    },
+    "EMAIL": {
+      "tp": 7,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "PHONE": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "IP_ADDRESS": {
+      "tp": 7,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "micro": {
+      "tp": 26,
+      "fp": 3,
+      "fn": 5,
+      "precision": 0.8966,
+      "recall": 0.8387,
+      "f1": 0.8667
+    },
+    "VN": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "US": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "GB": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "vn": {
+      "tp": 3,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.75,
+      "recall": 0.75,
+      "f1": 0.75
+    },
+    "accent": {
+      "tp": 1,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.5,
+      "recall": 0.3333,
+      "f1": 0.4
+    }
+  }
+}

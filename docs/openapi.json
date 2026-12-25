@@ -1,0 +1,1448 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PII Privacy Service",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string",
+                    "const": "ready"
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Detector unavailable",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "not_ready"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/detect": {
+      "post": {
+        "summary": "Detect",
+        "description": "Detect all supported types. Review for misses even when entities is empty.",
+        "operationId": "detect_v1_detect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Detect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "error": {
+                        "code": "UNAUTHENTICATED",
+                        "message": "Authentication required."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "INPUT_TOO_LARGE, OUTPUT_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "INPUT_TOO_LARGE": {
+                    "value": {
+                      "error": {
+                        "code": "INPUT_TOO_LARGE",
+                        "message": "Input limit exceeded."
+                      }
+                    }
+                  },
+                  "OUTPUT_TOO_LARGE": {
+                    "value": {
+                      "error": {
+                        "code": "OUTPUT_TOO_LARGE",
+                        "message": "Output limit exceeded."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_INPUT, INVALID_SPAN, INVALID_PLACEHOLDER, APPROVAL_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "INVALID_INPUT": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_INPUT",
+                        "message": "Invalid request."
+                      }
+                    }
+                  },
+                  "INVALID_SPAN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_SPAN",
+                        "message": "Invalid selection."
+                      }
+                    }
+                  },
+                  "INVALID_PLACEHOLDER": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_PLACEHOLDER",
+                        "message": "Invalid reserved placeholder."
+                      }
+                    }
+                  },
+                  "APPROVAL_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "APPROVAL_REQUIRED",
+                        "message": "Explicit approval required."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "Internal error."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "CAPACITY_EXCEEDED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "CAPACITY_EXCEEDED": {
+                    "value": {
+                      "error": {
+                        "code": "CAPACITY_EXCEEDED",
+                        "message": "Capacity exceeded."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DETECTOR_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "DETECTOR_UNAVAILABLE": {
+                    "value": {
+                      "error": {
+                        "code": "DETECTOR_UNAVAILABLE",
+                        "message": "Detector unavailable."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/sessions/{id}": {
+      "patch": {
+        "summary": "Patch",
+        "description": "Apply group decisions and CUSTOM code point selections [start,end) atomically.",
+        "operationId": "patch_v1_sessions__id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Patch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "error": {
+                        "code": "UNAUTHENTICATED",
+                        "message": "Authentication required."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "INPUT_TOO_LARGE, OUTPUT_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INPUT_TOO_LARGE": {
+                    "value": {
+                      "error": {
+                        "code": "INPUT_TOO_LARGE",
+                        "message": "Input limit exceeded."
+                      }
+                    }
+                  },
+                  "OUTPUT_TOO_LARGE": {
+                    "value": {
+                      "error": {
+                        "code": "OUTPUT_TOO_LARGE",
+                        "message": "Output limit exceeded."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_INPUT, INVALID_SPAN, INVALID_PLACEHOLDER, APPROVAL_REQUIRED",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INVALID_INPUT": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_INPUT",
+                        "message": "Invalid request."
+                      }
+                    }
+                  },
+                  "INVALID_SPAN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_SPAN",
+                        "message": "Invalid selection."
+                      }
+                    }
+                  },
+                  "INVALID_PLACEHOLDER": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_PLACEHOLDER",
+                        "message": "Invalid reserved placeholder."
+                      }
+                    }
+                  },
+                  "APPROVAL_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "APPROVAL_REQUIRED",
+                        "message": "Explicit approval required."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "Internal error."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "POLICY_DENIED",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "POLICY_DENIED": {
+                    "value": {
+                      "error": {
+                        "code": "POLICY_DENIED",
+                        "message": "Action is not permitted."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SESSION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "SESSION_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_NOT_FOUND",
+                        "message": "Session not found."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_VERSION, INVALID_STATE, REPLY_CONFLICT",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "STALE_VERSION": {
+                    "value": {
+                      "error": {
+                        "code": "STALE_VERSION",
+                        "message": "The reviewed version is no longer current."
+                      }
+                    }
+                  },
+                  "INVALID_STATE": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_STATE",
+                        "message": "Operation unavailable in current state."
+                      }
+                    }
+                  },
+                  "REPLY_CONFLICT": {
+                    "value": {
+                      "error": {
+                        "code": "REPLY_CONFLICT",
+                        "message": "A different reply was already accepted."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete",
+        "operationId": "delete_v1_sessions__id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "error": {
+                        "code": "UNAUTHENTICATED",
+                        "message": "Authentication required."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "INPUT_TOO_LARGE, OUTPUT_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INPUT_TOO_LARGE": {
+                    "value": {
+                      "error": {
+                        "code": "INPUT_TOO_LARGE",
+                        "message": "Input limit exceeded."
+                      }
+                    }
+                  },
+                  "OUTPUT_TOO_LARGE": {
+                    "value": {
+                      "error": {
+                        "code": "OUTPUT_TOO_LARGE",
+                        "message": "Output limit exceeded."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_INPUT, INVALID_SPAN, INVALID_PLACEHOLDER, APPROVAL_REQUIRED",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INVALID_INPUT": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_INPUT",
+                        "message": "Invalid request."
+                      }
+                    }
+                  },
+                  "INVALID_SPAN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_SPAN",
+                        "message": "Invalid selection."
+                      }
+                    }
+                  },
+                  "INVALID_PLACEHOLDER": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_PLACEHOLDER",
+                        "message": "Invalid reserved placeholder."
+                      }
+                    }
+                  },
+                  "APPROVAL_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "APPROVAL_REQUIRED",
+                        "message": "Explicit approval required."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "Internal error."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SESSION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "SESSION_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_NOT_FOUND",
+                        "message": "Session not found."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/dehydrate": {
+      "post": {
+        "summary": "Dehydrate",
+        "description": "Approve the current preview. Only finalized text can be forwarded.",
+        "operationId": "dehydrate_v1_dehydrate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Approval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Final"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "error": {
+                        "code": "UNAUTHENTICATED",
+                        "message": "Authentication required."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "INPUT_TOO_LARGE, OUTPUT_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "INPUT_TOO_LARGE": {
+                    "value": {
+                      "error": {
+                        "code": "INPUT_TOO_LARGE",
+                        "message": "Input limit exceeded."
+                      }
+                    }
+                  },
+                  "OUTPUT_TOO_LARGE": {
+                    "value": {
+                      "error": {
+                        "code": "OUTPUT_TOO_LARGE",
+                        "message": "Output limit exceeded."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_INPUT, INVALID_SPAN, INVALID_PLACEHOLDER, APPROVAL_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "INVALID_INPUT": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_INPUT",
+                        "message": "Invalid request."
+                      }
+                    }
+                  },
+                  "INVALID_SPAN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_SPAN",
+                        "message": "Invalid selection."
+                      }
+                    }
+                  },
+                  "INVALID_PLACEHOLDER": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_PLACEHOLDER",
+                        "message": "Invalid reserved placeholder."
+                      }
+                    }
+                  },
+                  "APPROVAL_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "APPROVAL_REQUIRED",
+                        "message": "Explicit approval required."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "Internal error."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SESSION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "SESSION_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_NOT_FOUND",
+                        "message": "Session not found."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_VERSION, INVALID_STATE, REPLY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "STALE_VERSION": {
+                    "value": {
+                      "error": {
+                        "code": "STALE_VERSION",
+                        "message": "The reviewed version is no longer current."
+                      }
+                    }
+                  },
+                  "INVALID_STATE": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_STATE",
+                        "message": "Operation unavailable in current state."
+                      }
+                    }
+                  },
+                  "REPLY_CONFLICT": {
+                    "value": {
+                      "error": {
+                        "code": "REPLY_CONFLICT",
+                        "message": "A different reply was already accepted."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/rehydrate": {
+      "post": {
+        "summary": "Rehydrate",
+        "description": "Restore one simulated reply or retry it exactly.",
+        "operationId": "rehydrate_v1_rehydrate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restored"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "UNAUTHENTICATED": {
+                    "value": {
+                      "error": {
+                        "code": "UNAUTHENTICATED",
+                        "message": "Authentication required."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "INPUT_TOO_LARGE, OUTPUT_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "INPUT_TOO_LARGE": {
+                    "value": {
+                      "error": {
+                        "code": "INPUT_TOO_LARGE",
+                        "message": "Input limit exceeded."
+                      }
+                    }
+                  },
+                  "OUTPUT_TOO_LARGE": {
+                    "value": {
+                      "error": {
+                        "code": "OUTPUT_TOO_LARGE",
+                        "message": "Output limit exceeded."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INVALID_INPUT, INVALID_SPAN, INVALID_PLACEHOLDER, APPROVAL_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "INVALID_INPUT": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_INPUT",
+                        "message": "Invalid request."
+                      }
+                    }
+                  },
+                  "INVALID_SPAN": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_SPAN",
+                        "message": "Invalid selection."
+                      }
+                    }
+                  },
+                  "INVALID_PLACEHOLDER": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_PLACEHOLDER",
+                        "message": "Invalid reserved placeholder."
+                      }
+                    }
+                  },
+                  "APPROVAL_REQUIRED": {
+                    "value": {
+                      "error": {
+                        "code": "APPROVAL_REQUIRED",
+                        "message": "Explicit approval required."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "value": {
+                      "error": {
+                        "code": "INTERNAL_ERROR",
+                        "message": "Internal error."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SESSION_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "SESSION_NOT_FOUND": {
+                    "value": {
+                      "error": {
+                        "code": "SESSION_NOT_FOUND",
+                        "message": "Session not found."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_VERSION, INVALID_STATE, REPLY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "STALE_VERSION": {
+                    "value": {
+                      "error": {
+                        "code": "STALE_VERSION",
+                        "message": "The reviewed version is no longer current."
+                      }
+                    }
+                  },
+                  "INVALID_STATE": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_STATE",
+                        "message": "Operation unavailable in current state."
+                      }
+                    }
+                  },
+                  "REPLY_CONFLICT": {
+                    "value": {
+                      "error": {
+                        "code": "REPLY_CONFLICT",
+                        "message": "A different reply was already accepted."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Addition": {
+        "properties": {
+          "start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start",
+            "examples": [
+              0
+            ]
+          },
+          "end": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "End",
+            "examples": [
+              5
+            ]
+          },
+          "type": {
+            "type": "string",
+            "const": "CUSTOM",
+            "title": "Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "mask",
+              "redact",
+              "keep"
+            ],
+            "title": "Action",
+            "default": "mask"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "type"
+        ],
+        "title": "Addition"
+      },
+      "Approval": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "examples": [
+              1
+            ]
+          },
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Session Id",
+            "examples": [
+              "sess_example"
+            ]
+          },
+          "approved": {
+            "type": "boolean",
+            "title": "Approved",
+            "examples": [
+              true
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "session_id",
+          "approved"
+        ],
+        "title": "Approval"
+      },
+      "Decision": {
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id",
+            "examples": [
+              "e1"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "mask",
+              "redact",
+              "keep"
+            ],
+            "title": "Action",
+            "examples": [
+              "redact"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "entity_id",
+          "action"
+        ],
+        "title": "Decision"
+      },
+      "Detail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Detail"
+      },
+      "Detect": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Text",
+            "examples": [
+              "Contact Alice at alice@example.com."
+            ]
+          },
+          "language": {
+            "type": "string",
+            "const": "en",
+            "title": "Language",
+            "default": "en"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Detect"
+      },
+      "Error": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "Error"
+      },
+      "Final": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "examples": [
+              1
+            ]
+          },
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Session Id",
+            "examples": [
+              "sess_example"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "const": "dehydrated",
+            "title": "Status",
+            "default": "dehydrated"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "session_id",
+          "text"
+        ],
+        "title": "Final"
+      },
+      "Group": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "PERSON",
+              "EMAIL",
+              "PHONE",
+              "IP_ADDRESS",
+              "CUSTOM"
+            ],
+            "title": "Type"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "placeholder": {
+            "type": "string",
+            "title": "Placeholder"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "mask",
+              "redact",
+              "keep"
+            ],
+            "title": "Action"
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "mask",
+                "redact",
+                "keep"
+              ]
+            },
+            "type": "array",
+            "title": "Allowed Actions"
+          },
+          "spans": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Spans"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "value",
+          "placeholder",
+          "action",
+          "allowed_actions",
+          "spans"
+        ],
+        "title": "Group"
+      },
+      "Patch": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "examples": [
+              1
+            ]
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "type": "array",
+            "title": "Decisions"
+          },
+          "additional_entities": {
+            "items": {
+              "$ref": "#/components/schemas/Addition"
+            },
+            "type": "array",
+            "title": "Additional Entities"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "Patch"
+      },
+      "Reply": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "examples": [
+              1
+            ]
+          },
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Session Id",
+            "examples": [
+              "sess_example"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "examples": [
+              "Contact [EMAIL_1] for details."
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "session_id",
+          "text"
+        ],
+        "title": "Reply"
+      },
+      "Restored": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "rehydrated",
+            "title": "Status",
+            "default": "rehydrated"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Restored"
+      },
+      "Review": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "examples": [
+              1
+            ]
+          },
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Session Id",
+            "examples": [
+              "sess_example"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "const": "review",
+            "title": "Status",
+            "default": "review"
+          },
+          "expires_in": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expires In"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "type": "array",
+            "title": "Entities"
+          },
+          "preview": {
+            "type": "string",
+            "title": "Preview"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "session_id",
+          "expires_in",
+          "entities",
+          "preview"
+        ],
+        "title": "Review"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "os": "Ubuntu 26.04.1 LTS",
+  "python": "3.12.11",
+  "cpu": "Intel(R) Xeon(R) CPU E5-2690 v3 @ 2.60GHz",
+  "logical": 16,
+  "affinity": 16,
+  "memory": "MemTotal:       31858396 kB",
+  "cgroups": {
+    "cpu.max": "max 100000",
+    "memory.max": "max"
+  },
+  "backend": "direct",
+  "versions": {
+    "fastapi": "0.119.1",
+    "uvicorn": "0.38.0",
+    "pydantic": "2.12.3",
+    "spacy": "3.8.7",
+    "en-core-web-sm": "3.8.0",
+    "phonenumbers": "9.0.17",
+    "httpx": "0.28.1",
+    "presidio-analyzer": "2.2.360"
+  },
+  "cold_s": 3.7360352390096523,
+  "loads": [
+    {
+      "length": 128,
+      "concurrency": 1,
+      "flows": 40,
+      "warmup": 4,
+      "p50_p95_ms": {
+        "detect": [
+          22.957,
+          26.273
+        ],
+        "patch": [
+          5.445,
+          7.737
+        ],
+        "dehydrate": [
+          4.731,
+          5.66
+        ],
+        "rehydrate": [
+          4.711,
+          5.857
+        ],
+        "delete": [
+          3.441,
+          4.215
+        ]
+      },
+      "seconds": 1.6905558540020138,
+      "requests_s": 118.30428407706532,
+      "error_rate": 0,
+      "cpu_s": 1.3700000000000006,
+      "peak_kib": 151792
+    },
+    {
+      "length": 128,
+      "concurrency": 2,
+      "flows": 40,
+      "warmup": 4,
+      "p50_p95_ms": {
+        "detect": [
+          48.459,
+          64.921
+        ],
+        "patch": [
+          7.853,
+          10.434
+        ],
+        "dehydrate": [
+          8.327,
+          11.85
+        ],
+        "rehydrate": [
+          7.528,
+          11.987
+        ],
+        "delete": [
+          4.769,
+          7.082
+        ]
+      },
+      "seconds": 1.6117269530077465,
+      "requests_s": 124.09049785186457,
+      "error_rate": 0,
+      "cpu_s": 1.9400000000000004,
+      "peak_kib": 152420
+    },
+    {
+      "length": 1024,
+      "concurrency": 1,
+      "flows": 40,
+      "warmup": 4,
+      "p50_p95_ms": {
+        "detect": [
+          55.856,
+          67.323
+        ],
+        "patch": [
+          6.521,
+          8.926
+        ],
+        "dehydrate": [
+          5.492,
+          7.175
+        ],
+        "rehydrate": [
+          5.334,
+          7.444
+        ],
+        "delete": [
+          3.793,
+          4.758
+        ]
+      },
+      "seconds": 3.1529629720025696,
+      "requests_s": 63.432397327829136,
+      "error_rate": 0,
+      "cpu_s": 2.6999999999999993,
+      "peak_kib": 155536
+    },
+    {
+      "length": 1024,
+      "concurrency": 2,
+      "flows": 40,
+      "warmup": 4,
+      "p50_p95_ms": {
+        "detect": [
+          105.296,
+          112.069
+        ],
+        "patch": [
+          7.101,
+          8.936
+        ],
+        "dehydrate": [
+          6.266,
+          7.669
+        ],
+        "rehydrate": [
+          6.247,
+          7.655
+        ],
+        "delete": [
+          4.391,
+          6.771
+        ]
+      },
+      "seconds": 2.6399840509984642,
+      "requests_s": 75.75803343370893,
+      "error_rate": 0,
+      "cpu_s": 2.99,
+      "peak_kib": 158652
+    }
+  ],
+  "capacity": 429,
+  "expired": 404,
+  "after_cleanup": 200
+}

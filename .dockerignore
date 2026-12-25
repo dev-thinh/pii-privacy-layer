@@ -1,0 +1,16 @@
+**
+!requirements.txt
+!dev.txt
+!scripts/
+!scripts/prepare_model.py
+!app/
+!app/**
+!tests/
+!tests/**
+!benchmarks/
+!benchmarks/*.py
+!docs/
+!docs/openapi.json
+**/__pycache__/
+**/*.pyc
+**/.env*

@@ -1,0 +1,28 @@
+{"id": 1, "category": "english", "text": "Alice Smith met Bob Jones.", "expected": [["PERSON", 0, 11], ["PERSON", 16, 25]]}
+{"id": 2, "category": "english", "text": "Contact Alice at alice@example.com. Project Phoenix is private.", "expected": [["PERSON", 8, 13], ["EMAIL", 17, 34]]}
+{"id": 3, "category": "english", "text": "Write to David Green today.", "expected": [["PERSON", 9, 20]]}
+{"id": 4, "category": "ambiguous", "text": "May will arrive in May.", "expected": [["PERSON", 0, 3]]}
+{"id": 5, "category": "ambiguous", "text": "The brown fox jumped in June.", "expected": []}
+{"id": 6, "category": "vn", "text": "I spoke with Nguyen Van An yesterday.", "expected": [["PERSON", 13, 26]]}
+{"id": 7, "category": "vn", "text": "Hello Hoang", "expected": [["PERSON", 6, 11]]}
+{"id": 8, "category": "vn", "text": "Hoang and Alice are working at 192.0.2.1", "expected": [["PERSON", 0, 5], ["PERSON", 10, 15], ["IP_ADDRESS", 31, 40]]}
+{"id": 9, "category": "accent", "text": "I spoke with Nguyễn Văn An yesterday.", "expected": [["PERSON", 13, 26]]}
+{"id": 10, "category": "accent", "text": "Please contact Trần Thị Mai tomorrow.", "expected": [["PERSON", 15, 27]]}
+{"id": 11, "category": "accent", "text": "🙂 Lê Minh wrote to minh@example.org.", "expected": [["PERSON", 2, 9], ["EMAIL", 19, 35]]}
+{"id": 12, "category": "unicode", "text": "Café 🙂 email tag+one@example.test!", "expected": [["EMAIL", 14, 34]]}
+{"id": 13, "category": "repeat", "text": "a@example.org, b@example.com and a@example.org.", "expected": [["EMAIL", 0, 13], ["EMAIL", 15, 28], ["EMAIL", 33, 46]]}
+{"id": 14, "category": "email", "text": "<team.test@sub.example.org>.", "expected": [["EMAIL", 1, 26]]}
+{"id": 15, "category": "invalid", "text": "a..b@example.org and x@-example.org or test@domain", "expected": []}
+{"id": 16, "category": "VN", "text": "Call 0912 345 678 today.", "expected": [["PHONE", 5, 17]]}
+{"id": 17, "category": "VN", "text": "Dial +84 900 000 000.", "expected": [["PHONE", 5, 20]]}
+{"id": 18, "category": "VN", "text": "Phone 0900000000!", "expected": [["PHONE", 6, 16]]}
+{"id": 19, "category": "US", "text": "Call +1 202-555-0147.", "expected": [["PHONE", 5, 20]]}
+{"id": 20, "category": "GB", "text": "Tel: +44 20 7946 0958.", "expected": [["PHONE", 5, 21]]}
+{"id": 21, "category": "invalid", "text": "Call +1 111 111 1111 or 0123.", "expected": []}
+{"id": 22, "category": "ipv4", "text": "Use 192.168.1.1:8080 or 203.0.113.4/24.", "expected": [["IP_ADDRESS", 4, 15], ["IP_ADDRESS", 24, 35]]}
+{"id": 23, "category": "ipv6", "text": "At [2001:db8::1]:443 and ::1.", "expected": [["IP_ADDRESS", 4, 15], ["IP_ADDRESS", 25, 28]]}
+{"id": 24, "category": "ipv6", "text": "Link fe80::abcd%eth0, 2001:0db8:0000:0000:0000:ff00:0042:8329/64.", "expected": [["IP_ADDRESS", 5, 15], ["IP_ADDRESS", 22, 61]]}
+{"id": 25, "category": "invalid", "text": "999.1.2.3, 2001:db8:::f and 300.300.0.1", "expected": []}
+{"id": 26, "category": "control", "text": "There are twelve red doors.", "expected": []}
+{"id": 27, "category": "control", "text": "[NOTE] Nothing to change.", "expected": []}
+{"id": 28, "category": "control", "text": "Please send the meeting notes on Friday.", "expected": []}

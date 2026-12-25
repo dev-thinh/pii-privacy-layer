@@ -1,0 +1,8 @@
+fastapi==0.119.1
+pydantic==2.12.3
+uvicorn==0.38.0
+phonenumbers==9.0.17
+numpy==2.5.5
+onnxruntime==1.23.2
+tokenizers==0.22.1
+httpx==0.28.1

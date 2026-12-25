@@ -1,0 +1,214 @@
+{
+  "backend": "xlm",
+  "sha256": "55b97f532db775b953aea692aedda2bb7a4c0368874005bf6e8a55a5da5fbf58",
+  "cold_s": 5.063,
+  "dev": {
+    "cases": 100,
+    "roundtrips": 100,
+    "rejected": 0,
+    "cpu_s": 7.3778,
+    "latency_ms": {
+      "p50": 66.041,
+      "p95": 136.073
+    },
+    "partial_person": 9,
+    "false_positive_controls": 0,
+    "repetitions": {
+      "PERSON": {
+        "eligible": 26,
+        "complete": 15
+      }
+    },
+    "metrics": {
+      "PERSON": {
+        "tp": 106,
+        "fp": 10,
+        "fn": 32,
+        "precision": 0.9138,
+        "recall": 0.7681,
+        "f1": 0.8346
+      },
+      "EMAIL": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "PHONE": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "IP_ADDRESS": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "micro": {
+        "tp": 166,
+        "fp": 10,
+        "fn": 32,
+        "precision": 0.9432,
+        "recall": 0.8384,
+        "f1": 0.8877
+      },
+      "controls": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "english": {
+        "tp": 24,
+        "fp": 1,
+        "fn": 5,
+        "precision": 0.96,
+        "recall": 0.8276,
+        "f1": 0.8889
+      },
+      "records": {
+        "tp": 17,
+        "fp": 1,
+        "fn": 3,
+        "precision": 0.9444,
+        "recall": 0.85,
+        "f1": 0.8947
+      },
+      "unicode": {
+        "tp": 45,
+        "fp": 4,
+        "fn": 15,
+        "precision": 0.9184,
+        "recall": 0.75,
+        "f1": 0.8257
+      },
+      "vn": {
+        "tp": 20,
+        "fp": 4,
+        "fn": 9,
+        "precision": 0.8333,
+        "recall": 0.6897,
+        "f1": 0.7547
+      }
+    }
+  },
+  "test": {
+    "cases": 400,
+    "roundtrips": 400,
+    "rejected": 0,
+    "cpu_s": 30.1793,
+    "latency_ms": {
+      "p50": 60.925,
+      "p95": 164.919
+    },
+    "partial_person": 53,
+    "false_positive_controls": 0,
+    "repetitions": {
+      "PERSON": {
+        "eligible": 96,
+        "complete": 63
+      },
+      "EMAIL": {
+        "eligible": 8,
+        "complete": 8
+      }
+    },
+    "metrics": {
+      "PERSON": {
+        "tp": 446,
+        "fp": 66,
+        "fn": 130,
+        "precision": 0.8711,
+        "recall": 0.7743,
+        "f1": 0.8199
+      },
+      "EMAIL": {
+        "tp": 88,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "PHONE": {
+        "tp": 80,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "IP_ADDRESS": {
+        "tp": 80,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "micro": {
+        "tp": 694,
+        "fp": 66,
+        "fn": 130,
+        "precision": 0.9132,
+        "recall": 0.8422,
+        "f1": 0.8763
+      },
+      "controls": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "english": {
+        "tp": 119,
+        "fp": 4,
+        "fn": 9,
+        "precision": 0.9675,
+        "recall": 0.9297,
+        "f1": 0.9482
+      },
+      "records": {
+        "tp": 69,
+        "fp": 4,
+        "fn": 11,
+        "precision": 0.9452,
+        "recall": 0.8625,
+        "f1": 0.902
+      },
+      "unicode": {
+        "tp": 170,
+        "fp": 40,
+        "fn": 70,
+        "precision": 0.8095,
+        "recall": 0.7083,
+        "f1": 0.7556
+      },
+      "vn": {
+        "tp": 88,
+        "fp": 18,
+        "fn": 40,
+        "precision": 0.8302,
+        "recall": 0.6875,
+        "f1": 0.7521
+      }
+    }
+  },
+  "at_1000_ms": {
+    "p50": 747.77,
+    "p95": 1004.997
+  },
+  "peak_kib": 823208
+}
