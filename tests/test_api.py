@@ -52,6 +52,23 @@ def custom(start, end, **extra):
 
 def test_real_e2e():
     with TestClient(create_app(Settings(TOKENS)), headers=A) as c:
+        for source, expected in [
+            (
+                "Contact Dr. alice@example.com or Mr. 192.168.1.1 or Mrs. john.doe@corp.com.",
+                "Contact Dr. [EMAIL_1] or Mr. [IP_1] or Mrs. [EMAIL_2].",
+            ),
+            (
+                "Signed by: Nguyễn_Văn_An_0912345678 and JohnDoe192.168.1.1.",
+                "Signed by: [PERSON_1]_[PHONE_1] and [PERSON_2][IP_1].",
+            ),
+            ("[email](mailto:a\u200blice@example.com)", "[email](mailto:[EMAIL_1])"),
+        ]:
+            review, key, url = create(c, source)
+            assert review["preview"] == expected
+            check(c.post(F, json={**key, "approved": True}), 200)
+            reply = c.post(R, json={**key, "text": expected})
+            assert reply.json()["text"] == source
+            check(c.delete(url), 204)
         t = "🙂 e\u0301 a@example.org, b@example.com and a@example.org."
         r, ref, path = create(c, t)
         assert len(r["entities"]) == 2
@@ -231,7 +248,7 @@ def test_privacy(caplog):
             {"text": " "},
             {"text": 42},
             {"text": "[PERSON_1]"},
-            {"text": "X", "language": "vi"},
+            {"text": "X", "language": "es"},
             {"text": "abc", "entities": []},
         ]:
             check(c.post(D, json=data), 422)
@@ -366,3 +383,103 @@ def test_real_structured_wrappers_roundtrip():
         assert approved["text"] == review["preview"]
         assert c.post(R, json=dict(ref, text=approved["text"])).json()["text"] == text
         assert c.delete(path).status_code == 204
+
+
+def test_custom_group_policy_precedes_conflict():
+    with client() as c:
+        original, _, path = create(c, "abc abc")
+        for action, status, code in [
+            ("keep", 403, "POLICY_DENIED"),
+            ("redact", 422, "INVALID_SPAN"),
+        ]:
+            patch = {
+                "version": 1,
+                "additional_entities": [custom(0, 3), custom(4, 7, action=action)],
+            }
+            check(c.patch(path, json=patch), status, code)
+            current = c.patch(path, json={"version": 1}).json()
+            assert current["version"] == 1 and current["preview"] == original["preview"]
+
+
+def test_runtime_options(monkeypatch):
+    for key, value in zip("AB", TOKENS, strict=True):
+        monkeypatch.setenv("PII_AUTH_TOKEN_" + key, value)
+    monkeypatch.setenv("ORT_INTRA_OP_NUM_THREADS", "2")
+    monkeypatch.setenv("OPERATIONAL_LOGS", "true")
+    cfg = Settings.load()
+    assert cfg.ort_intra_op_num_threads == 2 and cfg.operational_logs
+    seen = []
+
+    def model(region, *, intra_op_threads, fallbacks, batch_size):
+        assert fallbacks == ("US", "GB") and batch_size == 1
+        seen.append(intra_op_threads)
+        return Fake(region)
+
+    monkeypatch.setattr("app.main.MultilingualDetector", model)
+    with TestClient(create_app(cfg)) as c:
+        assert c.get("/health").status_code == 200
+    assert seen == [2]
+    for value in ("0", "-1", "65", "NaN"):
+        monkeypatch.setenv("ORT_INTRA_OP_NUM_THREADS", value)
+        with pytest.raises(ValueError):
+            Settings.load()
+    monkeypatch.setenv("ORT_INTRA_OP_NUM_THREADS", "1")
+    monkeypatch.setenv("OPERATIONAL_LOGS", "maybe")
+    with pytest.raises(ValueError):
+        Settings.load()
+
+
+def test_operational_log_allowlist(capsys, monkeypatch):
+    with client() as c:
+        create(c)
+    assert not capsys.readouterr().err
+    secret = "private-sentinel"
+    with client(operational_logs=True) as c:
+        _, ref, path = create(c, "Alpha")
+        check(c.patch(path + "?x=" + secret, json={"version": 1}), 200)
+        check(c.delete(S + secret), 404)
+        check(c.post(D, json={"text": "error " + secret}), 503)
+        check(c.post(D, headers={"Authorization": secret}), 401)
+        check(c.post(D, json={"bad": secret}), 422)
+
+        def fail(*args):
+            raise RuntimeError(secret)
+
+        monkeypatch.setattr(c.app.state.store, "detect", fail)
+        check(c.post(D, json={"text": secret}), 500)
+    logs = capsys.readouterr().err
+    assert all(x not in logs for x in (secret, *TOKENS, ref["session_id"], "Alpha"))
+    rows = [json.loads(line) for line in logs.splitlines()]
+    assert [row["status"] for row in rows] == [200, 200, 404, 503, 401, 422, 500]
+    assert rows[0]["span_count"] == 1
+    assert rows[1]["route"] == "/v1/sessions/{id}"
+    assert rows[4]["route"] == "unknown"
+    assert [row["error_code"] for row in rows[2:]] == [
+        "SESSION_NOT_FOUND",
+        "DETECTOR_UNAVAILABLE",
+        "UNAUTHENTICATED",
+        "INVALID_INPUT",
+        "INTERNAL_ERROR",
+    ]
+    for row in rows:
+        assert row.keys() <= {"route", "status", "error_code", "duration_ms", "span_count"}
+        assert row["duration_ms"] >= 0
+
+
+def test_review_languages_and_adjustment():
+    with client() as c:
+        for language in ("en", "vi", "auto"):
+            check(c.post(D, json={"text": "[email]", "language": language}), 200)
+        body, ref, path = create(c, "Beta")
+        assert body["suggestions"] == [] and body["entities"][0]["source"] == "ner"
+        payload = {
+            "version": ref["version"],
+            "adjust_spans": [{"entity_id": "e1", "start": 0, "end": 3}],
+        }
+        check(c.patch(path, json=payload), 403, "POLICY_DENIED")
+    with client(allow_keep_types=frozenset({"PERSON"})) as c:
+        _, _, path = create(c, "Beta")
+        r = c.patch(path, json=payload)
+        check(r, 200)
+        assert r.json()["preview"] == "[PERSON_1]a"
+        check(c.patch(path, json=payload), 409, "STALE_VERSION")

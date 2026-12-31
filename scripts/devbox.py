@@ -42,7 +42,7 @@ class DevboxServer(uvicorn.Server):
             if self.config.app.state.store.detector is None:
                 print("Detector unavailable. Check the model installation.", flush=True)
             else:
-                print("Swagger ready: http://127.0.0.1:18000/docs", flush=True)
+                print("Swagger ready. Open /docs on your local SSH forwarding port.", flush=True)
 
 
 def serve():
@@ -82,7 +82,11 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             if ready():
-                print("Swagger ready: http://127.0.0.1:18000/docs", flush=True)
+                print(
+                    "Reusing the running service. Code and settings have not been reloaded. "
+                    "Open /docs on your local SSH forwarding port.",
+                    flush=True,
+                )
             else:
                 print("Waiting for the existing devbox service...", flush=True)
             fcntl.flock(lock, fcntl.LOCK_EX)

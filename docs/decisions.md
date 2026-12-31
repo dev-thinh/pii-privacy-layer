@@ -45,3 +45,17 @@ Overlapping windows provide context for names crossing boundaries. Duplicate spa
 ## Multiline review
 
 The production detector now prefers paragraph and line boundaries near a window end. It revisits incomplete blocks of short rows with explicit separators and accepts only complete model-confirmed row matches. Exact confirmed rows can fill skipped rows and extend partial predictions with matching starts. All raw conflicts still pass through the original resolver first. The [development record](qua-trinh-phat-trien.md) includes the measured accuracy gain, remaining errors and added CPU latency.
+
+## Bounded sentence checks for PERSON
+
+After normal resolution and list reconciliation, a document with a confirmed multiword, initial-capital PERSON can trigger [local checks](../app/local_context.py). The original positive-logit acceptance threshold remains in force. The first pass now also retains multiword proposals with logits in (-1, 0] for potential confirmation. A proposal must have a name-like shape and match a positive PERSON span on a short original sentence exactly.
+
+A separate source of proposals uses the lowercase word immediately preceding a recognized full name and the exact final component of that name. If that pair recurs together, ignoring case only on the preceding word, request a local prediction. Accept the short component if the local prediction covers that component alone or the pair exactly. The preceding word stays unchanged. This heuristic can mistake an ordinary word for a form of address. It has no stored names, titles, closing phrases or cross-request memory. Do not infer a shared identity. Distinct source values have separate placeholders and restoration entries.
+
+Recheck at most four sentence fragments of up to 128 original code points each per request. The cap applies only to supplemental inference. All primary windows still run. Existing spans cannot be replaced or overlapped, and inference failures propagate. Punctuation can split abbreviations and decimal strings. Long sentences, names with unfamiliar capitalization and signatures without another confirmed name can still be missed. The API language setting remains unchanged. Review every preview.
+
+## Standalone references in conversation
+
+An exact final token of a confirmed multiword PERSON can also be proposed when the original preceding word is absent or different. Skip adjacent capitalized words that could form another proper noun and honor word boundaries, including combining marks and apostrophes. Existing matches remain protected. A proposal alone never masks text. Require a positive GLiNER prediction for exactly that token within its original clause. Commas and semicolons can separate clauses, allowing a short reference to be evaluated apart from a nearby full name.
+
+Sentence checks run first. Both routes share the same limit of four supplemental fragments of up to 128 code points each. The service can miss references when that budget runs out or the local prediction includes extra words. Short references group only by their own exact value. No link to a full name is implied. No title, place or name dictionaries participate.

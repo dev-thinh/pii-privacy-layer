@@ -1,0 +1,36 @@
+{"id": 1, "category": "overlap", "text": "Contact Dr. alice@example.com or Mr. 192.168.1.1 or Mrs. john.doe@corp.com.", "expected": [["EMAIL", 12, 29], ["IP_ADDRESS", 37, 48], ["EMAIL", 57, 74]]}
+{"id": 2, "category": "overlap", "text": "Signed by: Nguyễn_Văn_An_0912345678 and JohnDoe192.168.1.1.", "expected": [["PERSON", 11, 24], ["PHONE", 25, 35], ["PERSON", 40, 47], ["IP_ADDRESS", 47, 58]]}
+{"id": 3, "category": "conversation", "text": "Tôi gặp Nguyễn Văn An và Lê Thị Mai. Chúc anh An bình an. Hẹn gặp chị Mai vào ngày mai.", "expected": [["PERSON", 8, 21], ["PERSON", 25, 35], ["PERSON", 46, 48], ["PERSON", 70, 73]]}
+{"id": 4, "category": "conversation", "text": "Trần Minh Đức và Hoàng Thị Thu Trang. Minh Đức phụ trách backend còn Thu Trang phụ trách QA.", "expected": [["PERSON", 0, 13], ["PERSON", 17, 36], ["PERSON", 38, 46], ["PERSON", 69, 78]]}
+{"id": 5, "category": "conversation", "text": "Alice Smith ... Alice will reply ... Bob Jones. Bob is waiting.", "expected": [["PERSON", 0, 11], ["PERSON", 16, 21], ["PERSON", 37, 46], ["PERSON", 48, 51]]}
+{"id": 6, "category": "conversation", "text": "Dr. John Smith met with Mr. Smith ... Ms. Emily Davis called Mrs. Davis.", "expected": [["PERSON", 4, 14], ["PERSON", 28, 33], ["PERSON", 42, 53], ["PERSON", 66, 71]]}
+{"id": 7, "category": "conversation", "text": "gặp nguyễn văn an với trần thị mai rồi, an bảo ... mai sẽ gửi", "expected": [["PERSON", 4, 17], ["PERSON", 22, 34], ["PERSON", 40, 42], ["PERSON", 51, 54]]}
+{"id": 8, "category": "conversation", "text": "Tôi gặp Nguyễn Tuấn Kiệt. Nhờ Kiet kiểm tra.", "expected": [["PERSON", 8, 24], ["PERSON", 30, 34]]}
+{"id": 9, "category": "conversation", "text": "Ê Kiệt ơi...", "expected": [["PERSON", 2, 6]]}
+{"id": 10, "category": "conversation", "text": "Tôi gặp Nguyễn Văn An. Chúng tôi đến An Giang.", "expected": [["PERSON", 8, 21]]}
+{"id": 11, "category": "conversation", "text": "Vincent van Gogh ... notify van Gogh", "expected": [["PERSON", 0, 16], ["PERSON", 28, 36]]}
+{"id": 12, "category": "conversation", "text": "Gửi Trần Minh Đức, Lê Minh Huy, Lâm Gia Hân, Nguyễn Văn An, Vũ Quang Phúc và Trần Thị Mai. Đức gửi file. Huy xem lại. Hân trả lời. An kiểm tra. Phúc duyệt. Mai chốt.", "expected": [["PERSON", 4, 17], ["PERSON", 19, 30], ["PERSON", 32, 43], ["PERSON", 45, 58], ["PERSON", 60, 73], ["PERSON", 77, 89], ["PERSON", 91, 94], ["PERSON", 105, 108], ["PERSON", 118, 121], ["PERSON", 131, 133], ["PERSON", 144, 148], ["PERSON", 156, 159]]}
+{"id": 13, "category": "lists", "text": "🔎 Isabel O’Grant | Phan Hải Trang | Isabel O’Grant", "expected": [["PERSON", 2, 16], ["PERSON", 19, 33], ["PERSON", 36, 50]]}
+{"id": 14, "category": "lists", "text": "🔎 Đặng Quốc Như | Tô Kim Quỳnh | Đặng Quốc Như", "expected": [["PERSON", 2, 20], ["PERSON", 23, 35], ["PERSON", 38, 56]]}
+{"id": 15, "category": "lists", "text": "- Nguyễn Văn An - Trưởng nhóm\n\n- Trần Thị Mai (Kế toán)", "expected": [["PERSON", 2, 15], ["PERSON", 33, 45]]}
+{"id": 16, "category": "lists", "text": "| Name | Team |\n|---|---|\n| Maya Wright | QA |\n| Hồ Thị An | IT |", "expected": [["PERSON", 28, 39], ["PERSON", 49, 58]]}
+{"id": 17, "category": "negative", "text": "version 1.2.3.4 or Chrome 14.0.0.1, section 2.1.3.4", "expected": []}
+{"id": 18, "category": "negative", "text": "Use :: for global scope ... add:: item", "expected": []}
+{"id": 19, "category": "negative", "text": "Trưởng Phòng Kế Toán", "expected": []}
+{"id": 20, "category": "negative", "text": "def get_user(alice_id, bob_name)", "expected": []}
+{"id": 21, "category": "negative", "text": "Ban Giám Đốc", "expected": []}
+{"id": 22, "category": "negative", "text": "I flew from Paris to Austin.", "expected": []}
+{"id": 23, "category": "negative", "text": "Bệnh viện Chợ Rẫy nằm ở TP.HCM.", "expected": []}
+{"id": 24, "category": "negative", "text": "Đường Nguyễn Huệ ở Quận 1.", "expected": []}
+{"id": 25, "category": "negative", "text": "SELECT user_id FROM users WHERE active = true;", "expected": []}
+{"id": 26, "category": "negative", "text": "{\"version\":\"1.2.3.4\", \"brand\":\"Apple\"}", "expected": []}
+{"id": 27, "category": "negative", "text": "git@github.com:org/repo.git", "expected": []}
+{"id": 28, "category": "structured", "text": "MST công ty là 0312345678, tài khoản Vietcombank 0912345678, hotline 1900 1234", "expected": [["VN_TAX_ID", 15, 25], ["BANK_ACCOUNT", 49, 59], ["PHONE", 69, 78]]}
+{"id": 29, "category": "structured", "text": "CCCD: 001099123456. MAC 00:1A:2B:3C:4D:5E.", "expected": [["VN_NATIONAL_ID", 6, 18], ["MAC_ADDRESS", 24, 41]]}
+{"id": 30, "category": "structured", "text": "card 4111 1111 1111 1111", "expected": [["CREDIT_CARD", 5, 24]]}
+{"id": 31, "category": "structured", "text": "[IP] 10.0.0.1 [email](mailto:alice@example.com)", "expected": [["IP_ADDRESS", 5, 13], ["EMAIL", 29, 46]]}
+{"id": 32, "category": "structured", "text": "-a​lice@example.com or 090.123.45.67, (202) 555-0147 and 415-555-0199.", "expected": [["EMAIL", 1, 19], ["PHONE", 23, 36], ["PHONE", 38, 52], ["PHONE", 57, 69]]}
+{"id": 33, "category": "credentials", "text": "postgres://admin:Sup3rS3cret!@10.0.0.5/db", "expected": [["SECRET", 0, 38]]}
+{"id": 34, "category": "credentials", "text": "https://user:secret@example.com/db", "expected": [["SECRET", 0, 31]]}
+{"id": 35, "category": "credentials", "text": "Authorization: Bearer exampleToken123456789", "expected": [["SECRET", 15, 43]]}
+{"id": 36, "category": "credentials", "text": "sk-proj-example123456789", "expected": [["SECRET", 0, 24]]}

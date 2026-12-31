@@ -58,3 +58,21 @@ python -m pytest -q -s
 The curl demo and the Chromium Swagger workflow both passed on an isolated loopback interface. Browser verification used Playwright 1.66.1 and locally available DejaVu fonts. Static asset checksums, Ruff and installed dependency checks passed. An existing SSH launcher continues with its loaded model until restarted.
 
 **A01 NOT VERIFIED for the new build.** The local Docker socket was absent and the workspace lacked enough free disk even for a second copy of the model. The updated Dockerfile prepares the model for both targets but image builds, image size, non-root OCI execution and offline container startup still need verification on both engines. See [container commands](../README.md#tests-and-measurements) and [prior engine failures](benchmarks.md#acceptance-record).
+
+## CPU thread experiment
+
+On 2026-12-28 the shared Xeon E5-2690 v3 environment exposed 16 logical CPUs. Each configuration ran in a fresh Linux process with two warmups and ten timed calls to the detector on the same 1,024-character synthetic English text used by the HTTP benchmark. All calls returned the expected email span. Peak RSS covers the whole process including initialization.
+
+| Intra-op threads | Median ms | Peak RSS KiB |
+|---:|---:|---:|
+| 1 | 1475.60 | 1621328 |
+| 2 | 653.58 | 1586576 |
+| 4 | 1153.12 | 1596568 |
+| 8 | 2362.31 | 1604308 |
+
+The eight-thread run overlapped the start of the test suite. Load varied across runs. These short measurements exclude HTTP, concurrent clients and queueing. They cannot establish p95, general accuracy or a portable speedup. The default remains one thread. Reproduce with the prepared model and runtime dependencies.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+for n in 1 2 4 8; do python -m benchmarks.threads "$n"; done
+```

@@ -25,12 +25,21 @@ async def cleanup(store):
         await asyncio.to_thread(store.cleanup)
 
 
-def create_app(settings=None, factory=MultilingualDetector):
+def create_app(settings=None, factory=None):
     @asynccontextmanager
     async def lifespan(app):
         cfg = settings or Settings.load()
         try:
-            detector = await asyncio.to_thread(factory, cfg.phone_default_region)
+            if factory is None:
+                detector = await asyncio.to_thread(
+                    MultilingualDetector,
+                    cfg.phone_default_region,
+                    intra_op_threads=cfg.ort_intra_op_num_threads,
+                    fallbacks=cfg.phone_fallback_regions,
+                    batch_size=cfg.ort_batch_size,
+                )
+            else:
+                detector = await asyncio.to_thread(factory, cfg.phone_default_region)
         except Exception:
             detector = None
         store = Store(cfg, detector)
@@ -57,19 +66,19 @@ def create_app(settings=None, factory=MultilingualDetector):
 
     @app.exception_handler(Failure)
     async def failure(request, exc):
-        return error(exc.code)
+        return error(request.scope, exc.code)
 
     @app.exception_handler(HTTPException)
     async def http_error(request, exc):
         if exc.status_code == 404:
-            return error("SESSION_NOT_FOUND")
-        return error("INVALID_INPUT")
+            return error(request.scope, "SESSION_NOT_FOUND")
+        return error(request.scope, "INVALID_INPUT")
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request, exc):
         if any(e["loc"] == ("body", "approved") for e in exc.errors()):
-            return error("APPROVAL_REQUIRED")
-        return error("INVALID_INPUT")
+            return error(request.scope, "APPROVAL_REQUIRED")
+        return error(request.scope, "INVALID_INPUT")
 
     @app.get("/docs", include_in_schema=False)
     async def docs():
@@ -103,7 +112,10 @@ persistAuthorization:false,queryConfigEnabled:false})</script></body></html>""",
     @api.post("/detect", responses=responses(429, 503))
     def detect(body: Detect, request: Request) -> Review:
         """Detect all supported types. Review for misses even when entities is empty."""
-        return app.state.store.detect(request.scope["owner"], body)
+        review = app.state.store.detect(request.scope["owner"], body)
+        if app.state.store.cfg.operational_logs:
+            request.scope["span_count"] = sum(len(g.spans) for g in review.entities)
+        return review
 
     @api.patch("/sessions/{id}", responses=responses(403, 404, 409))
     def patch(id: str, body: Patch, request: Request) -> Review:

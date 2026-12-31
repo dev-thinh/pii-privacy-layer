@@ -27,9 +27,11 @@ for path in ("health","docs","openapi.json","static/swagger-ui-bundle.js"):
     done
 }
 wait_for_service
+"$engine" exec -i "$id" python - < scripts/offline_check.py
 cleanup
 trap - EXIT
 id=$("$engine" run -d --env-file .env -p 127.0.0.1:8000:8000 pii-service:local)
 trap cleanup EXIT
 wait_for_service
+"$engine" exec -i "$id" python - < scripts/offline_check.py
 scripts/demo.sh

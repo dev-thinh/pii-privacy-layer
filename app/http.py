@@ -1,7 +1,9 @@
 """Authenticate before reading any protected request. Limit actual ASGI bytes."""
 
 import json
+import sys
 from secrets import compare_digest
+from time import perf_counter
 
 from pydantic import BaseModel
 from starlette.datastructures import Headers, MutableHeaders
@@ -37,11 +39,13 @@ class Error(BaseModel):
     error: Detail
 
 
-def error(code):
-    status, message = ERRORS.get(code, ERRORS["INTERNAL_ERROR"])
+def error(scope, code):
+    code = code if code in ERRORS else "INTERNAL_ERROR"
+    scope["error_code"] = code
+    status, message = ERRORS[code]
     headers = {"WWW-Authenticate": "Bearer"} if status == 401 else {}
     return JSONResponse(
-        {"error": {"code": code if code in ERRORS else "INTERNAL_ERROR", "message": message}},
+        {"error": {"code": code, "message": message}},
         status_code=status,
         headers=headers,
     )
@@ -110,6 +114,29 @@ async def bounded_body(scope, receive, limit):
         raise Failure("INVALID_INPUT") from None
 
 
+LOG_ROUTES = frozenset(
+    {"/health", "/v1/detect", "/v1/sessions/{id}", "/v1/dehydrate", "/v1/rehydrate"}
+)
+
+
+def operational_log(scope, status, start):
+    # Never fall back to a raw path, including failures before routing.
+    route = getattr(scope.get("route"), "path", None)
+    record = {
+        "route": route if route in LOG_ROUTES else "unknown",
+        "status": status,
+        "duration_ms": round((perf_counter() - start) * 1000, 2),
+    }
+    if scope.get("error_code") in ERRORS:
+        record["error_code"] = scope["error_code"]
+    if status == 200 and "span_count" in scope:
+        record["span_count"] = scope["span_count"]
+    try:
+        print(json.dumps(record), file=sys.stderr, flush=True)
+    except (OSError, ValueError):
+        pass
+
+
 class Boundary:
     def __init__(self, app):
         self.app = app
@@ -117,12 +144,13 @@ class Boundary:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        started = False
+        start = perf_counter()
+        status = None
 
         async def safe_send(message):
-            nonlocal started
+            nonlocal status
             if message["type"] == "http.response.start":
-                started = True
+                status = message["status"]
                 MutableHeaders(scope=message)["Cache-Control"] = "no-store"
             await send(message)
 
@@ -138,10 +166,12 @@ class Boundary:
                 await self.app(scope, replay, safe_send)
             else:
                 await self.app(scope, receive, safe_send)
-            return
         except Failure as failure:
-            response = error(failure.code)
+            if status is None:
+                await error(scope, failure.code)(scope, receive, safe_send)
         except Exception:
-            response = error("INTERNAL_ERROR")
-        if not started:
-            await response(scope, receive, safe_send)
+            if status is None:
+                await error(scope, "INTERNAL_ERROR")(scope, receive, safe_send)
+        finally:
+            if status is not None and scope["app"].state.store.cfg.operational_logs:
+                operational_log(scope, status, start)

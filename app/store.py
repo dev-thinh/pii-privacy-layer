@@ -72,6 +72,7 @@ class Store:
             session_id=sid,
             version=s.version,
             entities=s.content.groups,
+            suggestions=s.content.suggestions,
             preview=s.content.preview,
             expires_in=self._commit(sid, s),
         )
@@ -113,7 +114,10 @@ class Store:
             s = self._get(owner, sid, body.version)
             if s.frozen is not None:
                 raise Failure("INVALID_STATE")
-            if len(body.decisions) + len(body.additional_entities) > self.cfg.max_patch_items:
+            if (
+                sum(map(len, (body.decisions, body.additional_entities, body.adjust_spans)))
+                > self.cfg.max_patch_items
+            ):
                 raise Failure("INPUT_TOO_LARGE")
             content = self.policy.patch(s.original, s.content, body)
             if content != s.content:

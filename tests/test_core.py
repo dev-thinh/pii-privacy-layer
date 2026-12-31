@@ -13,7 +13,6 @@ policy = Policy(frozenset(), 512)
         "[PERSON",
         "[Person_1]",
         "[IP0",
-        "[email]",
         "[REDACTED]",
         "[CUSTOM 1]",
         "[PHONE_01]",

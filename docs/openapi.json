@@ -1064,6 +1064,62 @@
         ],
         "title": "Addition"
       },
+      "Adjustment": {
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "span_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Span Index",
+            "default": 0
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "End"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "PERSON",
+                  "EMAIL",
+                  "PHONE",
+                  "IP_ADDRESS",
+                  "CUSTOM",
+                  "SECRET",
+                  "BANK_ACCOUNT",
+                  "VN_TAX_ID",
+                  "VN_NATIONAL_ID",
+                  "MAC_ADDRESS",
+                  "CREDIT_CARD"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "entity_id",
+          "start",
+          "end"
+        ],
+        "title": "Adjustment"
+      },
       "Approval": {
         "properties": {
           "version": {
@@ -1159,7 +1215,11 @@
           },
           "language": {
             "type": "string",
-            "const": "en",
+            "enum": [
+              "en",
+              "vi",
+              "auto"
+            ],
             "title": "Language",
             "default": "en"
           }
@@ -1223,6 +1283,32 @@
       },
       "Group": {
         "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "structured",
+              "ner",
+              "list_context",
+              "local_context",
+              "manual",
+              "repeat"
+            ],
+            "title": "Source",
+            "default": "manual"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -1234,7 +1320,13 @@
               "EMAIL",
               "PHONE",
               "IP_ADDRESS",
-              "CUSTOM"
+              "CUSTOM",
+              "SECRET",
+              "BANK_ACCOUNT",
+              "VN_TAX_ID",
+              "VN_NATIONAL_ID",
+              "MAC_ADDRESS",
+              "CREDIT_CARD"
             ],
             "title": "Type"
           },
@@ -1307,6 +1399,13 @@
             "examples": [
               1
             ]
+          },
+          "adjust_spans": {
+            "items": {
+              "$ref": "#/components/schemas/Adjustment"
+            },
+            "type": "array",
+            "title": "Adjust Spans"
           },
           "decisions": {
             "items": {
@@ -1403,6 +1502,14 @@
               "sess_example"
             ]
           },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "type": "array",
+            "title": "Suggestions",
+            "default": []
+          },
           "status": {
             "type": "string",
             "const": "review",
@@ -1436,6 +1543,44 @@
           "preview"
         ],
         "title": "Review"
+      },
+      "Suggestion": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "PERSON",
+            "title": "Type",
+            "default": "PERSON"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End"
+          },
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "source": {
+            "type": "string",
+            "const": "ner",
+            "title": "Source",
+            "default": "ner"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "score"
+        ],
+        "title": "Suggestion"
       }
     },
     "securitySchemes": {

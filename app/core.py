@@ -1,11 +1,14 @@
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
-from .contracts import KINDS, Failure, Group, Kind, Patch
+from .contracts import KINDS, Failure, Group, Kind, Patch, Source, Suggestion
 
-# Fixed alternatives and a single boundary check. Never search for a distant ']'.
-OPENER = re.compile(r"\[(?:PERSON|IP|EMAIL|PHONE|CUSTOM|REDACTED)(?=[_\d\s\]]|\Z)", re.I)
+PREFIXES = "|".join("IP" if k == "IP_ADDRESS" else k for k in KINDS)
+# Reject malformed numbered tokens too, but allow ordinary labels and Markdown links.
+OPENER = re.compile(
+    rf"\[(?:(?:{PREFIXES})(?=[_\d]|\s+\d|\Z)|REDACTED(?=[_\d\s\]]|\Z))", re.IGNORECASE
+)
 REDACTED = "[REDACTED]"
 
 
@@ -21,7 +24,7 @@ def restore(text: str, mapping: dict[str, str], limit: int) -> str:
         start = match.start()
         # Indices cannot have more digits than the configured span limit
         # (bounded to 32-bit in settings).
-        end = text.find("]", start, start + 24)
+        end = text.find("]", start, start + 40)
         if end < 0:
             raise Failure("INVALID_PLACEHOLDER")
         token = text[start : end + 1]
@@ -44,6 +47,14 @@ class Candidate:
     type: Kind
     start: int
     end: int
+    source: Source | None = field(default=None, compare=False)
+    score: float | None = field(default=None, compare=False)
+
+
+class Detections(list[Candidate]):
+    def __init__(self, hits, suggestions):
+        super().__init__(hits)
+        self.suggestions = tuple(suggestions)
 
 
 class Detector(Protocol):
@@ -77,20 +88,25 @@ def resolve(text, candidates):
 class Content:
     groups: tuple[Group, ...]
     preview: str
+    suggestions: tuple[Suggestion, ...] = ()
 
 
-def render(text, groups):
+def render(text, groups, suggestions=()):
     pieces = []
     cursor = 0
     occurrences = ((span, g) for g in groups for span in g.spans)
-    for (start, end), group in sorted(occurrences, key=lambda item: item[0]):
+    spans = sorted(occurrences, key=lambda item: item[0])
+    for (start, end), group in spans:
         if start < cursor:
             raise Failure("INVALID_SPAN")
         replacement = {"keep": group.value, "mask": group.placeholder, "redact": REDACTED}
         pieces.extend((text[cursor:start], replacement[group.action]))
         cursor = end
     pieces.append(text[cursor:])
-    return Content(tuple(groups), "".join(pieces))
+    remaining = tuple(
+        s for s in suggestions if not any(a < s.end and b > s.start for (a, b), _ in spans)
+    )
+    return Content(tuple(groups), "".join(pieces), remaining)
 
 
 @dataclass(frozen=True)
@@ -102,7 +118,9 @@ class Policy:
         spans = resolve(text, candidates)
         if len(spans) > self.max_spans:
             raise Failure("INPUT_TOO_LARGE")
-        return self._extend(text, [], ((c, "mask") for c in spans))
+        return self._extend(
+            text, [], ((c, "mask") for c in spans), getattr(candidates, "suggestions", ())
+        )
 
     def patch(self, text, content, patch: Patch):
         staged = {g.id: g for g in content.groups}
@@ -115,14 +133,48 @@ class Policy:
             if decision.action not in staged[key].allowed_actions:
                 raise Failure("POLICY_DENIED")
             staged[key] = staged[key].model_copy(update={"action": decision.action})
+        changes = {}
+        edited = set()
+        for edit in patch.adjust_spans:
+            g = staged.get(edit.entity_id)
+            if not g or edit.span_index >= len(g.spans):
+                raise Failure("INVALID_SPAN")
+            a, b = g.spans[edit.span_index]
+            kind = edit.type or g.type
+            if (
+                (a, b) in edited
+                or not 0 <= edit.start < edit.end <= len(text)
+                or edit.start >= b
+                or edit.end <= a
+            ):
+                raise Failure("INVALID_SPAN")
+            edited.add((a, b))
+            if (edit.start, edit.end, kind) == (a, b, g.type):
+                continue
+            # A change must never remove protected coverage or grant keep by retyping.
+            if (edit.start > a or edit.end < b or kind != g.type) and g.type not in self.keep:
+                raise Failure("POLICY_DENIED")
+            changes[a, b] = Candidate(kind, edit.start, edit.end, "manual")
         additions = sorted(patch.additional_entities, key=lambda a: a.start)
+        manual = [(Candidate("CUSTOM", a.start, a.end, "manual"), a.action) for a in additions]
+        if changes:
+            # Rebuild atomically in source order. IDs are scoped to the review version.
+            updated = [
+                (changes.get((a, b), Candidate(g.type, a, b, g.source, g.score)), g.action)
+                for g in staged.values()
+                for a, b in g.spans
+            ]
+            return self._extend(
+                text, [], sorted(updated + manual, key=lambda p: p[0].start), content.suggestions
+            )
         return self._extend(
             text,
             staged.values(),
-            ((Candidate("CUSTOM", a.start, a.end), a.action) for a in additions),
+            manual,
+            content.suggestions,
         )
 
-    def _extend(self, text, existing, additions):
+    def _extend(self, text, existing, additions, suggestions=()):
         groups = {(g.type, g.value): g for g in existing}
         counters = {kind: sum(g.type == kind for g in existing) for kind in KINDS}
         count = sum(len(g.spans) for g in existing)
@@ -134,6 +186,8 @@ class Policy:
             key = c.type, value
             if key in groups:
                 g = groups[key]
+                if action not in g.allowed_actions:
+                    raise Failure("POLICY_DENIED")
                 if g.action != action:
                     raise Failure("INVALID_SPAN")
                 if span in g.spans:
@@ -148,6 +202,8 @@ class Policy:
                 groups[key] = Group(
                     id=f"e{len(groups) + 1}",
                     type=c.type,
+                    source=c.source or ("ner" if c.type == "PERSON" else "structured"),
+                    score=c.score,
                     value=value,
                     placeholder=f"[{prefix}_{counters[c.type]}]",
                     action=action,
@@ -157,4 +213,4 @@ class Policy:
             count += 1
             if count > self.max_spans:
                 raise Failure("INPUT_TOO_LARGE")
-        return render(text, groups.values())
+        return render(text, groups.values(), suggestions)

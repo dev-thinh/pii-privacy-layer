@@ -1,5 +1,6 @@
 """Recover exact repetitions of multiword PERSON spans within one document."""
 
+import re
 import unicodedata
 from bisect import bisect_left
 
@@ -25,7 +26,7 @@ def name_boundary(text: str, index: int, step: int) -> bool:
     return not _word_char(char)
 
 
-def _name_shape(value: str) -> bool:
+def name_shape(value: str) -> bool:
     # Do not propagate single ambiguous words, punctuation or phrases across lines.
     words = value.split(" ")
     return (
@@ -90,7 +91,7 @@ def repeated_names(text: str, candidates: list[Candidate]) -> list[Candidate]:
         and c.end - c.start <= MAX_REPEAT_LENGTH
         and name_boundary(text, c.start - 1, -1)
         and name_boundary(text, c.end, 1)
-        and _name_shape(text[c.start : c.end])
+        and name_shape(text[c.start : c.end])
     }
     if not seeds:
         return original
@@ -120,3 +121,85 @@ def repeated_names(text: str, candidates: list[Candidate]) -> list[Candidate]:
             continue
         result.append(span)
     return resolve(text, result)
+
+
+def clean_people(text, names, fields):
+    """Subtract validated intervals before resolving, preserving every outside name fragment."""
+    from .local_context import TITLE
+
+    ends = [h.end for h in fields]
+    result = []
+    for h in resolve(text, names):
+        # Avoid turning parameter names in function declarations into people.
+        if (
+            "_" in text[h.start : h.end]
+            and text[h.start : h.end].isidentifier()
+            and re.search(r"\bdef\s+\w+\([^)]*$", text[max(0, h.start - 256) : h.start])
+        ):
+            continue
+        cursor = h.start
+        parts = []
+        i = bisect_left(ends, cursor + 1)
+        while i < len(fields) and fields[i].start < h.end:
+            parts.append((cursor, fields[i].start))
+            cursor = fields[i].end
+            i += 1
+        parts.append((cursor, h.end))
+        for a, b in parts:
+            if a >= b:
+                continue
+            if len(parts) > 1:
+                while a < b and not text[a].isalnum():
+                    a += 1
+                while b > a and not (
+                    text[b - 1].isalnum() or _word_char(text[b - 1]) and text[b - 1] != "_"
+                ):
+                    b -= 1
+                if not any(c.isalpha() for c in text[a:b]) or TITLE.fullmatch(text[a:b]):
+                    continue
+            title = TITLE.match(text, a, b)
+            if title and title.end() < b and text[title.end()].isupper():
+                a = title.end()
+            result.append(Candidate("PERSON", a, b, h.source, h.score))
+    return result
+
+
+def exact_repeats(text, hits):
+    """Compare NFC token sequences but keep distinct raw values for restoration."""
+    seeds = {}
+    for h in hits:
+        value = text[h.start : h.end]
+        if (
+            h.type == "PERSON"
+            and (h.score or 0) >= 0.8
+            and len(value) <= MAX_REPEAT_LENGTH
+            and name_shape(value)
+            and name_boundary(text, h.start - 1, -1)
+            and name_boundary(text, h.end, 1)
+        ):
+            normalized = unicodedata.normalize("NFC", value)
+            seeds.setdefault(normalized.split()[0], set()).add(normalized)
+    if not seeds:
+        return hits
+    ends = [h.end for h in hits]
+    extra = []
+    for match in re.finditer(r"[^\W\d_][\w\u0300-\u036f'’‐‑-]*", text):
+        a = match.start()
+        options = seeds.get(unicodedata.normalize("NFC", match[0]))
+        if not options or not name_boundary(text, a - 1, -1):
+            continue
+        i = bisect_left(ends, a + 1)
+        if i < len(hits) and hits[i].start <= a or extra and extra[-1].end > a:
+            continue
+        limit = min(a + MAX_REPEAT_LENGTH, hits[i].start if i < len(hits) else len(text))
+        for b in range(limit, match.end(), -1):
+            if (
+                not name_boundary(text, b, 1)
+                or unicodedata.normalize("NFC", text[a:b]) not in options
+            ):
+                continue
+            following = text[b : b + MAX_REPEAT_LENGTH].lstrip(" \t")
+            if not following or not following[0].isupper():
+                extra.append(Candidate("PERSON", a, b, "repeat"))
+            break
+    return resolve(text, hits + extra)

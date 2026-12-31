@@ -1,7 +1,9 @@
 """Local multilingual PERSON detection with bounded, overlapping ONNX windows."""
 
+import math
 import re
 import unicodedata
+from itertools import batched
 from threading import Lock
 
 import numpy as np
@@ -9,15 +11,20 @@ import onnxruntime as ort
 from tokenizers import Tokenizer
 
 from .assets import ROOT, verify_assets
-from .core import Candidate, resolve
+from .contracts import Suggestion
+from .core import Candidate, Detections, resolve
 from .detection import structured
 from .list_context import reconcile
+from .local_context import recheck
+from .names import clean_people, exact_repeats
 
 # Limits from the pinned GLiNER span graph and its encoder.
 MAX_IDS = 512
 MAX_WORDS = 384
 WIDTH = 12
-PROMPT = ["<<ENT>>", "person", "<<SEP>>"]
+# Below zero, only propose a local check. Acceptance always requires a positive logit.
+RECHECK_FLOOR = -1.0
+DEFAULT_LABELS = ("person",)
 WORD = re.compile(r"\w+(?:[-_]\w+)*|\S")
 
 
@@ -51,17 +58,32 @@ def windows(pieces, budget, breaks=None):
 
 
 class MultilingualDetector:
-    def __init__(self, region="VN"):
+    def __init__(
+        self,
+        region="VN",
+        *,
+        intra_op_threads=1,
+        fallbacks=("US", "GB"),
+        batch_size=1,
+        labels=DEFAULT_LABELS,
+        margin=0.0,
+    ):
         verify_assets()
         self.region = region
+        self.fallbacks = fallbacks
+        self.batch_size = batch_size
+        self.labels = labels
+        self.margin = margin
         self.lock = Lock()
         self.tokenizer = Tokenizer.from_file(str(ROOT / "tokenizer.json"))
         self.tokenizer.no_truncation()
         self.tokenizer.no_padding()
-        prompt = self.tokenizer.encode(PROMPT, is_pretokenized=True)
+        prompt_words = [w for label in labels for w in ("<<ENT>>", label)] + ["<<SEP>>"]
+        prompt = self.tokenizer.encode(prompt_words, is_pretokenized=True)
         self.prefix, self.suffix = prompt.ids[:-1], prompt.ids[-1:]
         options = ort.SessionOptions()
-        options.intra_op_num_threads = options.inter_op_num_threads = 1
+        options.intra_op_num_threads = intra_op_threads
+        options.inter_op_num_threads = 1
         options.log_severity_level = 4
         self.model = ort.InferenceSession(
             str(ROOT / "model_fp16.onnx"),
@@ -96,38 +118,51 @@ class MultilingualDetector:
                 offsets.append((a, b))
         return pieces, offsets
 
-    def _predict(self, pieces):
-        n = len(pieces)
-        ids = list(self.prefix)
-        mask = [0] * len(ids)
-        for i, word in enumerate(pieces, 1):
-            ids.extend(word)
-            mask.extend([i] + [0] * (len(word) - 1))
-        ids.extend(self.suffix)
-        mask.extend([0] * len(self.suffix))
+    def _batch(self, rows, threshold):
+        n = max(map(len, rows))
+        length = max(sum(map(len, row)) for row in rows) + len(self.prefix) + len(self.suffix)
+        shape = len(rows), length
+        ids = np.full(shape, self.tokenizer.token_to_id("[PAD]"), np.int64)
+        attention = np.zeros(shape, np.int64)
+        mask = np.zeros(shape, np.int64)
+        lengths = np.array([[len(row)] for row in rows], np.int64)
+        for i, row in enumerate(rows):
+            tokens = list(self.prefix)
+            for j, word in enumerate(row, 1):
+                mask[i, len(tokens)] = j
+                tokens.extend(word)
+            tokens.extend(self.suffix)
+            ids[i, : len(tokens)] = tokens
+            attention[i, : len(tokens)] = 1
         starts = np.repeat(np.arange(n, dtype=np.int64), WIDTH)
         ends = starts + np.tile(np.arange(WIDTH, dtype=np.int64), n)
-        indices = np.stack([starts, ends], axis=1)[None, :, :]
-        valid = (ends < n)[None, :]
+        indices = np.stack([starts, ends], axis=1)[None].repeat(len(rows), axis=0)
+        valid = ends < lengths
         indices[~valid] = 0
         scores = self.model.run(
             ["logits"],
             dict(
-                input_ids=np.array([ids], np.int64),
-                attention_mask=np.ones((1, len(ids)), np.int64),
-                words_mask=np.array([mask], np.int64),
-                text_lengths=np.array([[n]], np.int64),
+                input_ids=ids,
+                attention_mask=attention,
+                words_mask=mask,
+                text_lengths=lengths,
                 span_idx=indices,
                 span_mask=valid,
             ),
         )[0]
-        if scores.shape != (1, n, WIDTH, 1) or not np.isfinite(scores).all():
+        if scores.shape != (len(rows), n, WIDTH, len(self.labels)) or not np.isfinite(scores).all():
             raise ValueError("Invalid model output")
-        logits = scores[0, :, :, 0]
-        for left, delta in np.argwhere((logits > 0) & valid.reshape(n, WIDTH)):
-            yield int(left), int(left + delta), float(logits[left, delta])
+        for i in range(len(rows)):
+            logits = scores[i, :, :, 0]
+            accept = (logits > threshold) & valid[i].reshape(n, WIDTH)
+            if len(self.labels) > 1:
+                accept &= logits > scores[i, :, :, 1:].max(axis=-1) + self.margin
+            yield [
+                (int(a), int(a + delta), float(logits[a, delta]))
+                for a, delta in np.argwhere(accept)
+            ]
 
-    def _names(self, text):
+    def _names(self, text, weak=None):
         pieces, offsets = self._encode(text)
         scores = {}
         breaks = {}
@@ -135,23 +170,61 @@ class MultilingualDetector:
             gap = text[offsets[i - 1][1] : offsets[i][0]]
             if "\n" in gap or "\r" in gap:
                 breaks[i] = 1 + int(gap.count("\n") > 1 or gap.count("\r") > 1)
-        for start, end in windows(pieces, MAX_IDS - len(self.prefix) - len(self.suffix), breaks):
-            for left, right, score in self._predict(pieces[start:end]):
-                span = offsets[start + left][0], offsets[start + right][1]
-                scores[span] = max(score, scores.get(span, 0))
+        chunks = windows(pieces, MAX_IDS - len(self.prefix) - len(self.suffix), breaks)
+        for group in batched(chunks, self.batch_size):
+            rows = [pieces[a:b] for a, b in group]
+            predictions = self._batch(rows, RECHECK_FLOOR if weak is not None else 0)
+            for (start, _), row in zip(group, predictions, strict=True):
+                for left, right, score in row:
+                    span = offsets[start + left][0], offsets[start + right][1]
+                    if score <= 0:
+                        if weak is not None:
+                            weak[span] = max(score, weak.get(span, RECHECK_FLOOR))
+                        continue
+                    scores[span] = max(score, scores.get(span, 0))
+        yield from self._decode(text, scores)
+
+    @staticmethod
+    def _decode(text, scores):
         # Decode a single flat set across all windows, using the highest
         # logit for duplicate proposals and longer spans to break ties.
         occupied = bytearray(len(text))
         for a, b in sorted(scores, key=lambda p: (-scores[p], p[0] - p[1], p[0])):
             if not any(occupied[a:b]):
                 occupied[a:b] = b"\x01" * (b - a)
-                yield Candidate("PERSON", a, b)
+                yield Candidate("PERSON", a, b, "ner", 1 / (1 + math.exp(-scores[a, b])))
+
+    def _local_batch(self, views):
+        for group in batched(views, self.batch_size):
+            encoded = [self._encode(t) for t in group]
+            budget = MAX_IDS - len(self.prefix) - len(self.suffix)
+            if any(not p or sum(map(len, p)) > budget for p, _ in encoded):
+                for t in group:
+                    yield list(self._names(t))
+                continue
+            rows = self._batch([p for p, _ in encoded], 0)
+            for t, (_, offsets), row in zip(group, encoded, rows, strict=True):
+                scores = {(offsets[a][0], offsets[b][1]): s for a, b, s in row}
+                yield list(self._decode(t, scores))
 
     def detect(self, text, language):
-        spans = structured(text, self.region)
+        fields = structured(text, self.region, self.fallbacks)
         with self.lock:
-            spans.extend(self._names(text))
-            hits = resolve(text, spans)
-            if "\n" in text or "\r" in text:
-                return resolve(text, reconcile(text, hits, WIDTH, self._names))
-            return hits
+            weak = {}
+            people = clean_people(text, self._names(text, weak), fields)
+            hits = resolve(text, fields + people)
+            if re.search(r"[\r\n|\t;•,]", text):
+                hits = resolve(text, reconcile(text, hits, WIDTH, self._names))
+            hits = exact_repeats(text, hits)
+            hits = resolve(text, recheck(text, hits, weak, words, self._names, self._local_batch))
+        suggestions = []
+        occupied = bytearray(len(text))
+        for hit in hits:
+            occupied[hit.start : hit.end] = b"\x01" * (hit.end - hit.start)
+        for (a, b), score in sorted(weak.items(), key=lambda item: -item[1]):
+            if not any(occupied[a:b]) and any(c.isalpha() for c in text[a:b]):
+                suggestions.append(Suggestion(start=a, end=b, score=1 / (1 + math.exp(-score))))
+                occupied[a:b] = b"\x01" * (b - a)
+                if len(suggestions) == 64:
+                    break
+        return Detections(hits, suggestions)

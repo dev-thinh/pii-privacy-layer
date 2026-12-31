@@ -12,7 +12,18 @@ from collections import Counter, defaultdict
 from benchmarks.evaluate_detection import scores
 from benchmarks.make_corpus import OUTPUT
 
-TYPES = ("PERSON", "EMAIL", "PHONE", "IP_ADDRESS")
+TYPES = (
+    "PERSON",
+    "EMAIL",
+    "PHONE",
+    "IP_ADDRESS",
+    "BANK_ACCOUNT",
+    "VN_TAX_ID",
+    "VN_NATIONAL_ID",
+    "MAC_ADDRESS",
+    "SECRET",
+    "CREDIT_CARD",
+)
 CORPUS_SHA = "55b97f532db775b953aea692aedda2bb7a4c0368874005bf6e8a55a5da5fbf58"
 
 
@@ -49,9 +60,12 @@ def measure(cases, model):
     counter = Counter()
     examples = Counter()
     groups = Counter()
+    categories = Counter()
     policy = Policy(frozenset(), 512)
     cpu = time.process_time()
     for case in cases:
+        category = case["category"]
+        categories[category, "cases"] += 1
         text = case["text"]
         start = time.perf_counter()
         try:
@@ -61,6 +75,7 @@ def measure(cases, model):
                 raise
             timing.append(1000 * (time.perf_counter() - start))
             examples["rejected"] += 1
+            categories[category, "rejected"] += 1
             candidates = []
         else:
             timing.append(1000 * (time.perf_counter() - start))
@@ -71,6 +86,7 @@ def measure(cases, model):
         truth = set(map(tuple, case["expected"]))
         found = {(c.type, c.start, c.end) for c in candidates}
         for stat, items in (("tp", truth & found), ("fp", found - truth), ("fn", truth - found)):
+            categories[category, stat] += len(items)
             for kind, a, b in items:
                 counter[kind, stat] += 1
                 counter["micro", stat] += 1
@@ -92,6 +108,14 @@ def measure(cases, model):
         cases=len(cases),
         roundtrips=len(cases) - examples["rejected"],
         rejected=examples["rejected"],
+        by_category={
+            category: {
+                "cases": categories[category, "cases"],
+                "rejected": categories[category, "rejected"],
+                **scores(*(categories[category, stat] for stat in ("tp", "fp", "fn"))),
+            }
+            for category in sorted({r["category"] for r in cases})
+        },
         cpu_s=round(time.process_time() - cpu, 4),
         latency_ms=percentiles(timing),
         partial_person=examples["partial_person"],

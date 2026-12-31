@@ -17,28 +17,30 @@ FIELD = re.compile(r"[,;:|@=\[\]{}]")
 def row_blocks(text, width):
     """Select layout for a second inference pass. Layout alone never labels a name."""
     block = []
-    last = 0
     for match in LINE.finditer(text):
         raw = match.group()
-        line = raw.strip()
-        bullet = BULLET.match(line)
-        start = match.start() + len(raw) - len(raw.lstrip())
-        if bullet:
-            line = line[bullet.end() :]
-            start += bullet.end()
-        eligible = (
-            len(line) <= MAX_ROW
-            and 2 <= len(line.split()) <= width
-            and not FIELD.search(line)
-            and any(c.isalpha() for c in line)
-        )
-        if not eligible or text[last : match.start()] not in ("\n", "\r", "\r\n"):
+        cells = []
+        for cell in re.finditer(r"[^|\t;•,]+", raw):
+            value = cell[0].strip()
+            line = BULLET.sub("", value, count=1)
+            line = re.sub(r"^[^\w\[({]+", "", line)
+            line = re.split(r"\s+[-–—]\s+|\s*\(|:", line, maxsplit=1)[0].strip()
+            if (
+                len(line) <= MAX_ROW
+                and 2 <= len(line.split()) <= width
+                and not FIELD.search(line)
+                and "://" not in value
+                and any(c.isupper() for c in line)
+                and ("," not in raw or all(w[0].isupper() for w in line.split()))
+            ):
+                a = match.start() + cell.start() + cell[0].index(line)
+                cells.append((a, a + len(line)))
+        if not cells:
             if len(block) >= 2:
                 yield block
             block = []
-        if eligible:
-            block.append((start, start + len(line)))
-        last = match.end()
+        else:
+            block.extend(cells)
     if len(block) >= 2:
         yield block
 
@@ -110,6 +112,9 @@ def reconcile(text, hits: list[Candidate], width, predict):
         if extra and a < extra[-1].end:
             continue
         i = bisect_right(ends, a)
+        if i < len(hits) and (hits[i].start, hits[i].end) == (a, b):
+            # Keep the original inference score and source for an already complete row.
+            continue
         j = i
         while j < len(hits) and hits[j].start < b:
             if hits[j].type != "PERSON" or hits[j].start < a or hits[j].end > b:
@@ -117,5 +122,5 @@ def reconcile(text, hits: list[Candidate], width, predict):
             j += 1
         if j == len(hits) or hits[j].start >= b:
             replaced.update(range(i, j))
-            extra.append(Candidate("PERSON", a, b))
+            extra.append(Candidate("PERSON", a, b, "list_context"))
     return [h for i, h in enumerate(hits) if i not in replaced] + extra

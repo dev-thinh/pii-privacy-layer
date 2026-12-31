@@ -80,7 +80,7 @@ def test_no_extra_inference_for_complete_rows_or_records():
     text = "Oliver Lane\nIvan King\n\ncustomer,person\nIP:192.0.2.1"
     first = [hit(text, x) for x in ("Oliver Lane", "Ivan King")]
     assert resolve(text, reconcile(text, first, WIDTH, forbidden)) == first
-    assert not list(row_blocks("Single row\n\nAnother row", WIDTH))
+    assert list(row_blocks("Single row\n\nAnother row", WIDTH)) == [[(0, 10), (12, 23)]]
 
 
 def test_list_corpus_is_frozen():
@@ -108,3 +108,18 @@ def test_only_unconfirmed_rows_reach_second_pass():
         "Tô Thanh Uyên",
         "team@example.org",
     ]
+
+
+@pytest.mark.parametrize("separator", [" | ", "\t", "; ", " • ", ", ", "\n\n"])
+def test_delimited_preserves_first_pass_source(separator):
+    text = "Ada Bell" + separator + "Ruby Park"
+    first = Candidate("PERSON", 0, 8, "ner", 0.91)
+    hits = run(text, [first], ["Ruby Park"])
+    assert [h.source for h in hits] == ["ner", "list_context"]
+    assert hits[0].score == 0.91
+
+
+def test_bullets_with_roles_and_blank_lines():
+    text = "- Nguyễn Văn An - Trưởng nhóm\n\n- Trần Thị Mai (Kế toán)"
+    expected = ["Nguyễn Văn An", "Trần Thị Mai"]
+    assert [text[h.start : h.end] for h in run(text, [], expected)] == expected

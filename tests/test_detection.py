@@ -82,3 +82,18 @@ def test_phone_wrapper_preserves_exact_group(number, pair):
 def test_phone_local_area_code():
     text = "Call (202) 555-0147 today."
     assert [text[c.start : c.end] for c in structured(text, "US")] == ["(202) 555-0147"]
+
+
+@pytest.mark.parametrize("label", ["db", "add", "feed", "A2", "DEAD"])
+@pytest.mark.parametrize("suffix", ["...", ":443", ":443...", "…"])
+def test_hex_label_and_punctuation(label, suffix):
+    text = f"🙂 {label}:192.0.2.5{suffix} alice@example.com..."
+    assert [(c.type, text[c.start : c.end]) for c in structured(text, "VN")] == [
+        ("IP_ADDRESS", "192.0.2.5"),
+        ("EMAIL", "alice@example.com"),
+    ]
+
+
+def test_no_ipv4_suffix_extraction_from_malformed_literals():
+    text = "db:256.0.0.1... db:192.0.2.1.5 2001:db8:192.0.2.1 bad:::192.0.2.1 a@a..com..."
+    assert structured(text, "VN") == []

@@ -2,7 +2,7 @@
 
 [Quá trình phát triển MVP · Tiếng Việt](docs/qua-trinh-phat-trien.md)
 
-Single-process CPU service for detecting and reviewing English text, approving one outgoing message and restoring masks in one simulated reply. **Review every result.** GLiNER multi-v2.1 FP16 processes names locally in overlapping windows. It can miss names and mislabel ordinary text. See [current results](docs/multilingual.md). No real LLM calls, telemetry or database.
+Single-process CPU service for detecting and reviewing English and Vietnamese text, approving one outgoing message and restoring masks in one simulated reply. **Review every result.** GLiNER multi-v2.1 FP16 processes names locally in overlapping windows. It can miss names and mislabel ordinary text. See [regression results](docs/privacy-upgrade.md). No real LLM calls, telemetry or database.
 
 **Verification status** — See [current validation](docs/multilingual.md) for the new model. Native Docker and Podman builds failed in the validation environment due to namespace restrictions. See [measurements and acceptance checks](docs/benchmarks.md) before relying on packaging.
 
@@ -29,7 +29,15 @@ podman run --rm --env-file .env -p 127.0.0.1:8000:8000 pii-service:local
 
 Use [health](http://127.0.0.1:8000/health), [Swagger UI](http://127.0.0.1:8000/docs) and [OpenAPI](http://127.0.0.1:8000/openapi.json). The [checked-in schema](docs/openapi.json) also describes errors. Stop with Ctrl+C and use `docker compose down` for Compose. Remove unused images with `docker image rm pii-service:local pii-service:test` or the analogous Podman command. Restart, stop and expiry discard records. Delete the private .env when retiring the service.
 
-If startup exits, check that both secrets are distinct, random and at least 32 permitted bearer characters and that limits are valid. If health returns 503, stop, rebuild with the pinned artifacts and working build network, and rerun isolated tests. Check health before retrying detection. Never forward a failed or unreviewed result. Model failures have no fallback. This MVP suppresses server logs, including tracebacks. Use synthetic tests for diagnosis.
+If startup exits, check that both secrets are distinct, random and at least 32 permitted bearer characters and that limits are valid. If health returns 503, stop, rebuild with the pinned artifacts and working build network, and rerun isolated tests. Check health before retrying detection. Never forward a failed or unreviewed result. Model failures have no fallback. Access logs, model debug output and tracebacks stay disabled.
+
+## CPU and diagnostics
+
+Set these optional variables in the service environment and restart. Restarting discards sessions.
+
+- `ORT_INTRA_OP_NUM_THREADS` accepts 1–64, default 1. It controls CPU parallelism within ONNX operations. Inter-op stays at one and inference requests still serialize. Try 2 on a multi-core host and compare [local measurements](docs/multilingual.md#cpu-thread-experiment).
+- `OPERATIONAL_LOGS` accepts `true` or `false`, default `false`. When enabled, stderr receives one JSON record per HTTP response with a fixed route template or `unknown`, HTTP status, duration in milliseconds, a fixed error code when available and a span count on successful detection. Requests rejected before routing use `unknown`. Restrict access and retention even for these counts and timings. Never enable raw access logs.
+
 
 ## Reproduce the loop
 
@@ -51,7 +59,7 @@ To repeat in Swagger, use **Authorize** with just the owner A secret from .env. 
 
 ## Tests and measurements
 
-Run each engine check separately with a free port and .env. It builds both targets, runs pytest and readiness checks with networking disabled, measures image bytes and runs the published loopback demo.
+Run each engine check separately with a free port and .env. It builds both targets, runs pytest, checks readiness and exercises the full detect-through-delete workflow as UID 10001 with networking disabled, measures image bytes and runs the published loopback demo.
 
 ```sh
 scripts/verify-container.sh docker

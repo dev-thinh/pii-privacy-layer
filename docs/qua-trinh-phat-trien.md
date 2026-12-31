@@ -132,3 +132,26 @@ unshare -Urn .venv/bin/python -m benchmarks.lists --seed 7919
 ```
 
 So sánh `sha256` của hai lần chạy cùng bộ mẫu trước khi đối chiếu kết quả. `--baseline` dùng GLiNER một lượt trên các văn bản vừa một cửa sổ. Phép so sánh này đo thay đổi nhận diện danh sách. Kiểm thử riêng xác minh cách chọn điểm chia đoạn dài. Các hướng dẫn dựng và kiểm tra container nằm trong [README](../README.md#tests-and-measurements).
+
+## Cập nhật ngày 28/12/2026
+
+- Sửa nhận diện IPv4 sau nhãn như `db:`, `add:`, `feed:` và giữ dấu chấm lửng bên ngoài email, IP. Bổ sung kiểm thử trên GLiNER thật với năm kiểu phân cách. Khi thêm CUSTOM cùng giá trị, hành động bị cấm trả 403, xung đột giữa các hành động được phép trả 422.
+- [Cấu hình CPU và log](../README.md#cpu-and-diagnostics) giữ mặc định một luồng và tắt log. [Thử nghiệm 1, 2, 4 và 8 luồng](multilingual.md#cpu-thread-experiment) cho trung vị thấp nhất với hai luồng trên mẫu 1.024 ký tự. Chưa đo lại p95 API nhiều client.
+- 198 kiểm thử đạt, còn hai cảnh báo Starlette và spaCy. Kiểm tra checksum Swagger đạt. Máy chủ tạm trên loopback với hai luồng đã chạy đủ detect, PATCH, dehydrate, rehydrate và DELETE. Chưa chạy lại giao diện Chromium.
+- A01 vẫn chưa xác minh. Cả hai lần gọi script dừng trước bước build vì thiếu Docker và Podman. Script hiện chạy thêm [kiểm tra HTTP](../scripts/offline_check.py) trong container tắt mạng. [Bảng nguồn gốc](research.md#active-model-and-inference-dependencies) ghi nhận README đúng revision của bản chuyển đổi chưa khai báo giấy phép riêng.
+
+## Kiểm tra lại tên theo câu
+
+Trong mẫu email tiếng Việt, lượt đầu bỏ sót cách gọi ngắn và tên người ký. [Bước bổ sung](../app/local_context.py) chỉ sử dụng từ và dự đoán trong chính yêu cầu. GLiNER phải xác nhận lại trên một đoạn ngắn của văn bản gốc. Mỗi yêu cầu được kiểm tra thêm tối đa bốn đoạn, mỗi đoạn tối đa 128 ký tự Unicode. Chi phí suy luận có thể tăng. [Quyết định kỹ thuật](decisions.md#bounded-sentence-checks-for-person)
+
+Trên mẫu dùng khi phát triển, số vị trí PII được che tăng từ 11/13 lên 13/13. Tên ngắn có placeholder riêng để phục hồi nguyên văn và tránh gán nhầm danh tính. Hai mẫu khác có cách gọi ngắn cũng được kiểm tra bằng model thật. Xem [kiểm thử GLiNER](../tests/test_gliner.py) và [kiểm thử ranh giới](../tests/test_local_context.py).
+
+Một thử nghiệm ban đầu đánh dấu nhầm tên phòng ban. Bản hiện tại chỉ kiểm tra thêm nếu có tên nhiều từ đã được xác nhận trong văn bản. Điều này cũng có thể khiến chữ ký đứng riêng bị bỏ sót. Các dự đoán sai từ lượt đầu vẫn được giữ nguyên để tránh mất phần đã che. Đây là kiểm thử hồi quy, chưa đủ để công bố độ chính xác chung cho tiếng Việt.
+
+Kiểm tra cục bộ đạt 212/212 test, còn hai cảnh báo Starlette và spaCy. Với hai luồng, 100 mẫu đối chứng thuộc nhóm `controls` của synthetic_v2 không có PERSON thừa. Bộ danh sách phát triển (seed 1953) đạt 243 đúng, 4 thừa, 9 bỏ sót, phục hồi đúng 24/24 tài liệu. Chưa chạy lại toàn bộ synthetic_v2 hay đo p95 API cho thay đổi này.
+
+## Tên gọi ngắn đứng độc lập trong hội thoại
+
+Mẫu chat có 13 vị trí cần che. Trước đây hệ thống bỏ sót hai lần gọi Kiệt và một lần gọi Hân. Bước mới đề xuất kiểm tra từ cuối của họ tên đã phát hiện trong cùng yêu cầu. GLiNER phải nhận diện đúng riêng từ đó trong mệnh đề gốc. Không tự gán người được nhắc đến cho một họ tên đầy đủ. Mẫu này dùng hết ngân sách bốn đoạn bổ sung và che đủ 13/13 vị trí khi thử với hai luồng.
+
+[Kiểm thử](../tests/test_gliner.py) bao gồm các trường hợp tên người trùng một phần với địa danh và trường hợp từ chỉ quốc gia. Một câu thử khác nhắc hai người cùng tên Hân vẫn bị bỏ sót ở lần gọi ngắn. Người dùng cần kiểm tra preview và bổ sung CUSTOM nếu cần. Chưa đo p95 sau thay đổi này.

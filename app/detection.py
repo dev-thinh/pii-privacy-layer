@@ -2,12 +2,14 @@
 
 import ipaddress
 import re
+import unicodedata
 from threading import Lock
 
 import phonenumbers
 
 from .core import Candidate, resolve
 from .names import repeated_names
+from .sensitive import sensitive
 
 EMAIL = re.compile(
     r"(?<![\w.+%@-])([a-zA-Z0-9_%+.-][a-zA-Z0-9_%+.'-]{0,63})@([a-zA-Z0-9.-]{1,254})(?![\w@.-])"
@@ -20,13 +22,33 @@ ADDRESS = re.compile(
 )
 
 
+V4 = re.compile(
+    r"(?<![\w.:])(?:[\w.]+:|[^\W\d]+(?=\d))?(?P<ip>\d{1,3}(?:\.\d{1,3}){3})"
+    r"(?::\d+)*(?::(?=\s|$))?(?![\w:]|\.\d)"
+)
+VERSION = re.compile(
+    r"\b(?:version|ver|v|release|build|section|mục|phần|oid|chrome|android|java|python|ios)"
+    r"""["'. :=]*$""",
+    re.IGNORECASE,
+)
+NETWORK = re.compile(r"(?:\[|\b(?:ip|host|bind|listen|addr|address)[ :=]*)$", re.IGNORECASE)
+PHONE_CUE = re.compile(r"\b(?:tel|phone|call|sđt|hotline|zalo)[ :=]*$", re.IGNORECASE)
+US_PHONE = re.compile(r"(?:\([2-9]\d\d\) ?|[2-9]\d\d[-. ])[2-9]\d\d[-. ]\d{4}")
+
+
 def _emails(text: str):
     for match in EMAIL.finditer(text):
         local, domain = match.groups()
-        domain = domain.removesuffix(".")
+        if local == "git" and text.startswith(":", match.end()):
+            continue
+        domain = domain.rstrip(".")
+        domain = re.sub(r"(\.[a-zA-Z]{2,})-[^.]+$", r"\1", domain)
+        start = match.start() + len(local) - len(local.lstrip("-"))
+        local = local.lstrip("-")
         labels = domain.split(".")
         if (
-            local.startswith(".")
+            not local
+            or local.startswith(".")
             or local.endswith(".")
             or ".." in local
             or len(local) + 1 + len(domain) > 254
@@ -36,31 +58,56 @@ def _emails(text: str):
             or len(labels[-1]) < 2
         ):
             continue
-        yield Candidate("EMAIL", match.start(), match.start(2) + len(domain))
+        yield Candidate("EMAIL", start, match.start(2) + len(domain))
 
 
 def _addresses(text: str):
     for m in ADDRESS.finditer(text):
-        value = m["literal"].removesuffix(".")
-        if "." in value and value.count(":") == 1:
-            host, port = value.split(":")
-            if port.isdecimal() or not port:
-                value = host
-        if not 2 <= len(value) <= 45 or not (":" in value or "." in value):
+        value = m["literal"].rstrip(".")
+        start = m.start("literal")
+        if ":" not in value or len(value) > 48:
+            continue
+        if value.lower().startswith("db:") and ":" in value[3:]:
+            try:
+                ipaddress.IPv6Address(value[3:])
+            except ValueError:
+                pass
+            else:
+                start += 3
+                value = value[3:]
+        if (
+            value.endswith("::")
+            and value.count(":") == 2
+            and not NETWORK.search(text[max(0, start - 32) : start])
+            and not text.startswith("/", start + len(value))
+        ):
             continue
         try:
-            ipaddress.ip_address(value)
+            ipaddress.IPv6Address(value)
         except ValueError:
             continue
-        start = m.start("literal")
         yield Candidate("IP_ADDRESS", start, start + len(value))
 
 
-def _phones(text: str, region: str):
+def _ipv4(text):
+    for m in V4.finditer(text):
+        a, b = m.span("ip")
+        if VERSION.search(text[max(0, a - 40) : a]):
+            continue
+        try:
+            ipaddress.IPv4Address(m["ip"])
+        except ValueError:
+            continue
+        yield Candidate("IP_ADDRESS", a, b)
+
+
+def _phones(text: str, region: str, fallback=False):
     # Invalid candidates must not exhaust a small retry budget before end of input.
     for phone in phonenumbers.PhoneNumberMatcher(text, region, max_tries=10**12):
-        # Dotted quads, with or without a network prefix, are address syntax.
-        if re.fullmatch(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?:/[0-9]{1,3})?", phone.raw_string):
+        if fallback and not (
+            (region == "US" and US_PHONE.fullmatch(phone.raw_string))
+            or PHONE_CUE.search(text[max(0, phone.start - 32) : phone.start])
+        ):
             continue
         if phonenumbers.is_valid_number(phone.number):
             # libphonenumber may include a surrounding opening bracket but
@@ -86,22 +133,31 @@ def _gaps(text: str, spans: list[Candidate]):
         yield cursor, text[cursor:]
 
 
-def structured(text: str, region: str) -> list[Candidate]:
-    # Complete addresses are atomic: their digits must not become part of a
-    # neighboring phone match, even when separated by whitespace only.
-    emails = list(_emails(text))
-    addresses = [
-        Candidate(c.type, base + c.start, base + c.end)
-        for base, gap in _gaps(text, emails)
-        for c in _addresses(gap)
-    ]
-    occupied = resolve(text, emails + addresses)
-    phones = [
-        Candidate(c.type, base + c.start, base + c.end)
-        for base, gap in _gaps(text, occupied)
-        for c in _phones(gap, region)
-    ]
-    return resolve(text, occupied + phones)
+def structured(text: str, region: str, fallbacks=("US", "GB")) -> list[Candidate]:
+    # Fold format controls only in the matching view. Map both ends independently.
+    indices = [i for i, c in enumerate(text) if unicodedata.category(c) != "Cf"]
+    view = "".join(text[i] for i in indices)
+    occupied = []
+    for scan in (sensitive, _emails, _addresses, _ipv4):
+        additions = []
+        for base, gap in _gaps(view, occupied):
+            for c in sorted(scan(gap), key=lambda h: h.start):
+                a, b = base + c.start, base + c.end
+                if additions and additions[-1].end > a:
+                    # Overlapping sensitive formats must keep their union covered.
+                    prev = additions[-1]
+                    additions[-1] = Candidate(prev.type, prev.start, max(b, prev.end))
+                else:
+                    additions.append(Candidate(c.type, a, b))
+        occupied = resolve(view, occupied + additions)
+    for country in dict.fromkeys((region, *fallbacks)):
+        phones = [
+            Candidate(c.type, base + c.start, base + c.end)
+            for base, gap in _gaps(view, occupied)
+            for c in _phones(gap, country, country != region)
+        ]
+        occupied = resolve(view, occupied + phones)
+    return [Candidate(c.type, indices[c.start], indices[c.end - 1] + 1) for c in occupied]
 
 
 def _person_document(nlp, text: str, spans: list[Candidate]):
